@@ -1,0 +1,42 @@
+---
+title: Security OS knowledge base
+date: 2026-12-06
+tags: [security-os, index]
+aliases: [Home, Map of content]
+---
+
+# Security OS knowledge base
+
+Entry point to the vault. Agent rules and the condensed brief are in [CLAUDE.md](CLAUDE.md); everything else lives here.
+
+## Product
+- [Product vision](product/product-vision.md): what Security OS is, who buys it, how the idea evolved.
+- [Modules and phases](product/modules-and-phases.md): every module, its group and its phase.
+- [Wireframe screens explained](product/wireframe-screens.md): the 13 screens, Integrations and Settings detail.
+
+## Architecture
+- [Architecture overview](architecture/architecture-overview.md): v0.2 summary and the five decisions to verify.
+- [DPDP and GDPR duty map](architecture/dpdp-gdpr-duty-map.md): the product spec; duty to module to evidence.
+- [Layers and tech stack](architecture/layers-and-tech-stack.md): six layers, the V1 stack and why, alternatives.
+- [Client integration](architecture/client-integration.md): how each kind of client system connects, and when.
+- [Security controls and threat model](architecture/security-controls-and-threat-model.md): V1 controls and STRIDE.
+- [Scaling roadmap](architecture/scaling-roadmap.md): phases, deferred items, how new tech plugs in.
+- [Compliance graph schema](architecture/compliance-graph-schema.md): tables, tenant isolation, audit chain, role permissions (as built).
+
+## Plan
+- [V1 build plan](plan/v1-build-plan.md): the 4-week critical path and launch gate.
+- [Open questions](plan/open-questions.md): contradictions, strategy and timeline decisions pending.
+- [Decision log](plan/decision-log.md): build decisions with reasons; provisional ones need Youson's confirmation.
+
+## Build
+- [Build log: Week 1 platform base](build/2026-12-06-week1-platform-base.md): what was built on 6 Dec 2026, how it was verified, what is left.
+- [Dev setup](build/dev-setup.md): run the stack, tests and tokens locally.
+
+## Research
+- [Customer interviews, Nov 2026](research/2026-11-12-customer-interviews.md): GCC signal, the lawyer's feature list.
+- [PII detection at scale](research/pii-detection-at-scale.md): staged multimodal pipeline, CDC.
+- [Open-source repos to study](research/open-source-repos.md): Presidio, pdscan, fides, Debezium and others.
+
+## Reference
+- [Key dates](reference/key-dates.md): regulation and project timeline.
+- [Source links](reference/source-links.md): live artifacts, project files, external sources.

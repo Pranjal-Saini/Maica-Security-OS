@@ -1,0 +1,31 @@
+---
+title: Open questions
+date: 2026-11-24
+updated: 2026-12-06
+tags: [security-os, plan, decisions]
+---
+
+# Open questions
+
+Logged from a full read of the vault on 6 Dec 2026. Each item needs a decision (most need Youson's confirmation) before build work depends on it.
+
+## Contradictions between notes
+1. **Roles.** The Settings wireframe has Admin, DPO, Analyst, Auditor. The [V1 build plan](v1-build-plan.md) and [threat model](../architecture/security-controls-and-threat-model.md) have Owner, DPO, Analyst, System owner, Auditor. *Provisionally built with the five-role set on 6 Dec 2026 ([D1](decision-log.md)); Youson to confirm.*
+2. **Vendor hub phase.** [Modules and phases](../product/modules-and-phases.md) says Phase 3; [Scaling roadmap](../architecture/scaling-roadmap.md) says Phase 2.
+3. **V1 connectors.** The Integrations screen ([wireframe](../product/wireframe-screens.md#integrations-screen-detail)) lists MongoDB and SharePoint / OneDrive as V1; the build plan's week 2 lists Postgres, MySQL, S3, files plus two SaaS connectors.
+
+## Strategy
+4. **Unstructured discovery.** The strongest customer signal ([interviews](../research/2026-11-12-customer-interviews.md)) is that finding PII in images and video is the hardest part, yet OCR and video detection are Phase 2. Does any pilot make it a launch blocker?
+5. **Target customer.** GCCs entering India, mid-size companies doing DPDP readiness, or large firms likely to be named Significant Data Fiduciaries? (See [Product vision](../product/product-vision.md).)
+
+## Timeline
+6. **V1 is behind.** The 4-week plan is dated 23 Nov 2026 and Phase 2 starts Jan 2027, but no code existed until 6 Dec 2026 (Week 1 done that day: [build log](../build/2026-12-06-week1-platform-base.md)). Re-baseline the weeks, or cut scope (the plan already says breach response moves to week 5 with fewer than 4 engineers).
+7. **Phase 2 and Phase 4 scope.** The [Scaling roadmap](../architecture/scaling-roadmap.md) gives them headings only; the "what goes later" table is the only detail.
+
+## Needs legal review before product copy
+8. Retention specifics (Rule 8 inactivity erasure, 48-hour notice), penalty amounts, GDPR article numbers and the CERT-In directions are marked unverified in the [duty map](../architecture/dpdp-gdpr-duty-map.md).
+
+## Missing source material
+9. `DPDP Compliance Product Monthly Update.pdf`, `wireframes/Integrations.dc.html` and `wireframes/Settings.dc.html` are referenced in [Source links](../reference/source-links.md) but are not in the repo.
+
+Related: [Decision log](decision-log.md), [V1 build plan](v1-build-plan.md), [Modules and phases](../product/modules-and-phases.md), [Architecture overview](../architecture/architecture-overview.md)

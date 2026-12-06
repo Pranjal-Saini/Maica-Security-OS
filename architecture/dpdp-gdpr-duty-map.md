@@ -1,0 +1,33 @@
+---
+title: DPDP and GDPR duty map
+date: 2026-11-23
+tags: [security-os, architecture, dpdp, gdpr, legal]
+aliases: [Product spec, Duty map]
+---
+
+# DPDP and GDPR duty map
+
+Each legal duty maps to one module and one concrete output the client keeps as evidence. This table is the product spec: if a row has no output, the client is not covered.
+
+| Duty                                 | DPDP Act 2023 and Rules 2025                                                                                                                             | GDPR                                  | Module                        | What the client gets                                                                                           |
+| ------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------- | ----------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| Know your data and purposes          | s.4 lawful grounds, s.7 legitimate uses                                                                                                                  | Art. 6, Art. 30 records of processing | Data map and RoPA             | Live inventory of systems, data categories, purposes, legal basis; RoPA export                                 |
+| Notice                               | s.5: itemised data and purpose, how to withdraw and complain; plain language                                                                             | Art. 12 to 14                         | Notice builder                | Versioned, multilingual notices (English plus scheduled languages), proof of which notice each person saw      |
+| Consent                              | s.6: free, specific, informed, unambiguous; withdrawal as easy as giving. Consent Manager rules (Rule 4) live since 13 Nov 2026                          | Art. 7                                | Consent ledger and banner     | Consent record per person and purpose, withdrawal pushed to every connected system, Consent Manager sync later |
+| Children and persons with disability | s.9: verifiable parental or guardian consent, no tracking or targeted ads                                                                                | Art. 8                                | Age gate and parental consent | Verification flow (DigiLocker option), child-data flags in the data map                                        |
+| Data principal rights                | s.11 to 14: access, correction, erasure, grievance, nomination; Rule 14 sets a 90-day outer limit                                                        | Art. 15 to 22, one month              | Rights and grievance portal   | Intake, identity check, a task per system holding the data, SLA timers, response pack                          |
+| Security safeguards                  | s.8(5), Rule 6: encryption, masking or tokenisation, access control, logging and monitoring, one-year log retention, backups, processor contract clauses | Art. 32                               | Security layer                | Control status per system with evidence collected automatically                                                |
+| Breach response                      | s.8(6), Rule 7: tell affected people without delay; detailed report to the Data Protection Board within 72 hours                                         | Art. 33 (72 hours), Art. 34           | Incident response             | Breach register, 72-hour countdown, affected people from the data map, notice templates, Board report draft    |
+| Retention and erasure                | s.8(7), Rule 8: erase once the purpose ends; inactivity erasure with 48-hour advance notice                                                              | Art. 5(1)(e), Art. 17                 | Retention engine              | Retention policy per category, erasure jobs into client systems, erasure certificates                          |
+| Processors and vendors               | s.8(2): valid contract with each processor                                                                                                               | Art. 28                               | Vendor and partner hub        | Vendor inventory, DPA templates, security questionnaires, risk scores, partner notifications                   |
+| Cross-border transfers               | s.16: allowed except to notified countries                                                                                                               | Ch. V, SCCs                           | Transfer register             | Data flows by country, alert on restricted destinations                                                        |
+| Accountability contacts              | s.8(9), 8(10): published contact, grievance redressal                                                                                                    | Art. 37 to 39                         | Governance                    | Owners per system and duty, published DPO or contact details                                                   |
+| Significant Data Fiduciary           | s.10, Rule 13: India-based DPO, annual DPIA and independent audit, algorithm due diligence, localisation for notified data                               | Art. 35 DPIA                          | DPIA and audit workspace      | DPIA templates, auditor evidence room, algorithm risk register                                                 |
+| Proof for the regulator              | Board inquiries; penalties up to INR 250 crore per instance                                                                                              | Art. 5(2) accountability              | Evidence vault                | Hash-chained audit trail, readiness score, one-click evidence packs                                            |
+
+Adjacent Indian rules worth adding as packs later: CERT-In's 6-hour cyber incident reporting and 180-day log retention, and sector rules from RBI, SEBI and IRDAI.
+
+> [!WARNING]
+> Retention specifics and penalty amounts must be checked against the gazette text before they go into product copy. GDPR article references and CERT-In directions were written from memory and need legal review.
+
+Related: [Architecture overview](architecture-overview.md), [Modules and phases](../product/modules-and-phases.md), [Key dates](../reference/key-dates.md)

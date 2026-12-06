@@ -1,0 +1,81 @@
+{
+  "realm": "securityos",
+  "enabled": true,
+  "roles": {
+    "realm": [
+      {"name": "owner"},
+      {"name": "dpo"},
+      {"name": "analyst"},
+      {"name": "system_owner"},
+      {"name": "auditor"}
+    ]
+  },
+  "components": {
+    "org.keycloak.userprofile.UserProfileProvider": [
+      {
+        "providerId": "declarative-user-profile",
+        "config": {
+          "kc.user.profile.config": [
+            "{\"attributes\":[{\"name\":\"username\",\"displayName\":\"${username}\",\"validations\":{\"length\":{\"min\":3,\"max\":255}},\"permissions\":{\"view\":[\"admin\",\"user\"],\"edit\":[\"admin\",\"user\"]}},{\"name\":\"email\",\"displayName\":\"${email}\",\"validations\":{\"email\":{}},\"permissions\":{\"view\":[\"admin\",\"user\"],\"edit\":[\"admin\",\"user\"]}},{\"name\":\"firstName\",\"displayName\":\"${firstName}\",\"permissions\":{\"view\":[\"admin\",\"user\"],\"edit\":[\"admin\",\"user\"]}},{\"name\":\"lastName\",\"displayName\":\"${lastName}\",\"permissions\":{\"view\":[\"admin\",\"user\"],\"edit\":[\"admin\",\"user\"]}},{\"name\":\"tenant_id\",\"displayName\":\"Tenant ID\",\"permissions\":{\"view\":[\"admin\"],\"edit\":[\"admin\"]}}]}"
+          ]
+        }
+      }
+    ]
+  },
+  "clients": [
+    {
+      "clientId": "sos-web",
+      "publicClient": true,
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": true,
+      "redirectUris": ["http://localhost:3000/*"],
+      "webOrigins": ["http://localhost:3000"],
+      "attributes": {"pkce.code.challenge.method": "S256"},
+      "protocolMappers": [
+        {
+          "name": "sos-api audience",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": {"included.custom.audience": "sos-api", "access.token.claim": "true"}
+        },
+        {
+          "name": "tenant_id",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-attribute-mapper",
+          "config": {
+            "user.attribute": "tenant_id",
+            "claim.name": "tenant_id",
+            "jsonType.label": "String",
+            "access.token.claim": "true",
+            "id.token.claim": "false",
+            "userinfo.token.claim": "false"
+          }
+        }
+      ]
+    }
+  ],
+  "users": [
+    {
+      "username": "owner@demo.test",
+      "email": "owner@demo.test",
+      "emailVerified": true,
+      "firstName": "Demo",
+      "lastName": "Owner",
+      "enabled": true,
+      "attributes": {"tenant_id": ["00000000-0000-0000-0000-000000000001"]},
+      "credentials": [{"type": "password", "value": "dev", "temporary": false}],
+      "realmRoles": ["owner", "dpo"]
+    },
+    {
+      "username": "auditor@demo.test",
+      "email": "auditor@demo.test",
+      "emailVerified": true,
+      "firstName": "Demo",
+      "lastName": "Auditor",
+      "enabled": true,
+      "attributes": {"tenant_id": ["00000000-0000-0000-0000-000000000001"]},
+      "credentials": [{"type": "password", "value": "dev", "temporary": false}],
+      "realmRoles": ["auditor"]
+    }
+  ]
+}

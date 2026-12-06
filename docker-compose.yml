@@ -1,0 +1,26 @@
+# Local dev stack. Dev-only passwords; real secrets come from AWS Secrets Manager.
+services:
+  postgres:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: sos_owner
+      POSTGRES_PASSWORD: sos_owner_dev
+      POSTGRES_DB: securityos
+    ports: ["5434:5432"]  # 5432/5433 are taken by local Postgres installs on this machine
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "sos_owner", "-d", "securityos"]
+      interval: 2s
+      retries: 30
+
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.0
+    command: start-dev --import-realm
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: admin
+    ports: ["8080:8080"]
+    volumes: ["./dev/keycloak:/opt/keycloak/data/import:ro"]
+
+volumes:
+  pgdata:

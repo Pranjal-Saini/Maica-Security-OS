@@ -1,0 +1,13 @@
+# Obsidian: per-machine state stays local; app.json travels
+.obsidian/workspace.json
+.obsidian/workspace-mobile.json
+.obsidian/cache
+.obsidian/plugins/*/data.json
+
+# Python
+.venv/
+__pycache__/
+.pytest_cache/
+
+# Local secrets
+.env
