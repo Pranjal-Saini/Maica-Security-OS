@@ -1,0 +1,61 @@
+---
+title: Scanner agent
+date: 2026-12-06
+tags: [security-os, architecture, agent, detection, security]
+aliases: [Agent, Discover module, Findings contract]
+---
+
+# Scanner agent
+
+The only part of Security OS that touches raw personal data. It runs inside the client network, reads samples from client systems, and sends **counts per location and category**, never values. As built in Week 2 (`agent/`); design principles from [Client integration](client-integration.md) and [Security controls and threat model](security-controls-and-threat-model.md).
+
+## What it does
+1. **Connect** to each source in its config file: Postgres or MySQL (SQLAlchemy), S3 (boto3) or a folder of files.
+2. **Sample**: the first 200 non-null values of each text or integer column; the first 200 non-empty lines of each text file or S3 object (first 1 MB). System schemas are skipped. Database sessions are set to read-only on top of read-only credentials.
+3. **Detect** with Presidio and spaCy (`en_core_web_sm`) plus Indian recognizers (below).
+4. **Count**: a category is reported for a location when at least 5% of samples contain it.
+5. **Redact** the location itself (a file name like `kyc_<Aadhaar>.txt` becomes `kyc_[IN_AADHAAR].txt`).
+6. **Send** one signed payload per source. `--dry-run` prints the exact payload instead, so a client's security team can inspect what leaves.
+
+## Detectors
+| Code | What | How it's checked |
+| --- | --- | --- |
+| `IN_AADHAAR` | Aadhaar number | 12 digits, first digit 2 to 9, **Verhoeff checksum** |
+| `IN_PAN` | PAN | `AAAAA9999A`, 4th character a valid holder type (P, C, H, F, A, T, B, L, J, G) |
+| `IN_GSTIN` | GSTIN | Format, embedded PAN valid, **base-36 check character** |
+| `IN_UPI` | UPI ID | `handle@psp` with no dot after the PSP (so email addresses don't match) |
+| `IN_MOBILE` | Indian mobile | Optional +91 or 0, then 10 digits starting 6 to 9 |
+| `EMAIL_ADDRESS`, `CREDIT_CARD`, `PERSON` | Presidio built-ins | Card numbers use Luhn; names use spaCy NER |
+
+The checksums mean random 12-digit numbers (order ids, invoice numbers) mostly don't count as Aadhaar. Person-name detection with the small spaCy model is the weakest detector; the large model is a config change.
+
+## Registration and authentication
+1. A tenant Owner or DPO creates a **one-time registration token** (`POST /agents/tokens`). It's valid for 24 hours, shown once, and stored only as a SHA-256 hash.
+2. The agent generates an **Ed25519 key pair** locally and registers with the token and its public key. The token is burned; reusing it gets 401.
+3. Every later request is signed: `x-agent-id`, `x-timestamp`, `x-signature` = Ed25519 over `METHOD\nPATH\nTIMESTAMP\nbody`. The server rejects unknown or revoked agents, bad signatures and timestamps more than 5 minutes off. Replays inside the window are harmless because ingest is idempotent.
+4. The tenant comes from the agent record, never from the payload. An Owner can revoke an agent (`POST /agents/{id}/revoke`).
+
+This stands in for the mTLS client certificates in the threat model; see [Decision log](../plan/decision-log.md) D14.
+
+## The findings contract (schema allowlist)
+The ingest endpoint accepts exactly this shape. Anything else, including any extra field, gets 422.
+```json
+{"system": {"name": "CRM database", "kind": "database", "country": "IN"},
+ "findings": [{"location": "public.customers.pan", "category": "IN_PAN", "matches": 37, "sampled": 200}]}
+```
+- `category` must be one of the detector codes above; `matches ≤ sampled`; at most 5,000 findings per payload.
+- **Defence in depth:** a `location` containing 10 or more digits in a row, a PAN shape, or `@` is refused even though the agent already redacts.
+
+## What the control plane does with it
+- The source becomes a connected system, identified by (agent, source name). `last_scan_at` is updated on every scan.
+- Each detector code becomes a data category (reusing a manual category with the same name).
+- A scan is the **full picture** for that system: findings no longer present are deleted, changed counts are updated, and unchanged rows are not touched. So the audit log records only real changes, such as "Aadhaar appeared in `hr.employees.notes` on 6 Dec".
+- The [data map](compliance-graph-schema.md#data-map-and-ropa) compares discovered categories with declared processing activities.
+
+## Running it
+See [Dev setup](../build/dev-setup.md#scanner-agent). In production it ships as a Docker image (`agent/Dockerfile`): non-root (uid 10001), read-only filesystem, a state volume for the key, credentials passed as `${ENV}` references in the config, and a scan every 24 hours by default.
+
+## Not yet
+PDFs and Office files (Apache Tika), images, audio and video (Phase 2), MongoDB and SharePoint connectors, pulling scan and erasure jobs from the control plane, random sampling, Cosign-signed images, and key storage in an OS keyring or Vault.
+
+Related: [Compliance graph schema](compliance-graph-schema.md), [PII detection at scale](../research/pii-detection-at-scale.md), [Open-source repos to study](../research/open-source-repos.md), [Build log: Week 2 data map](../build/2026-12-06-week2-data-map.md)

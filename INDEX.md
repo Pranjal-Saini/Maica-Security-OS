@@ -21,7 +21,8 @@ Entry point to the vault. Agent rules and the condensed brief are in [CLAUDE.md]
 - [Client integration](architecture/client-integration.md): how each kind of client system connects, and when.
 - [Security controls and threat model](architecture/security-controls-and-threat-model.md): V1 controls and STRIDE.
 - [Scaling roadmap](architecture/scaling-roadmap.md): phases, deferred items, how new tech plugs in.
-- [Compliance graph schema](architecture/compliance-graph-schema.md): tables, tenant isolation, audit chain, role permissions (as built).
+- [Compliance graph schema](architecture/compliance-graph-schema.md): tables, tenant isolation, audit chain, data map, role permissions (as built).
+- [Scanner agent](architecture/scanner-agent.md): detectors, registration and signing, the findings contract (as built).
 
 ## Plan
 - [V1 build plan](plan/v1-build-plan.md): the 4-week critical path and launch gate.
@@ -30,7 +31,8 @@ Entry point to the vault. Agent rules and the condensed brief are in [CLAUDE.md]
 
 ## Build
 - [Build log: Week 1 platform base](build/2026-12-06-week1-platform-base.md): what was built on 6 Dec 2026, how it was verified, what is left.
-- [Dev setup](build/dev-setup.md): run the stack, tests and tokens locally.
+- [Build log: Week 2 data map](build/2026-12-06-week2-data-map.md): scanner agent, data map, RoPA; verification and gaps.
+- [Dev setup](build/dev-setup.md): run the stack, the agent, tests and tokens locally.
 
 ## Research
 - [Customer interviews, Nov 2026](research/2026-11-12-customer-interviews.md): GCC signal, the lawyer's feature list.

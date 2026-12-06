@@ -1,0 +1,27 @@
+[project]
+name = "securityos-agent"
+version = "0.1.0"
+requires-python = ">=3.13"
+dependencies = [
+    "boto3>=1.44.19",
+    "cryptography>=51.0.1",
+    "en-core-web-sm",
+    "httpx>=0.29.0",
+    "presidio-analyzer>=2.2.366",
+    "psycopg[binary]>=3.3.9",
+    "pymysql>=1.2.4",
+    "sqlalchemy>=2.1.10",
+]
+
+[tool.uv.sources]
+en-core-web-sm = { url = "https://github.com/explosion/spacy-models/releases/download/en_core_web_sm-3.8.0/en_core_web_sm-3.8.0-py3-none-any.whl" }
+
+[dependency-groups]
+dev = [
+    "moto[s3]>=5.2.6",
+    "pytest>=9.2.0",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]

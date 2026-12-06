@@ -14,7 +14,7 @@ Start with what every Indian company must show by 13 May 2027: a data map, lawfu
    - Postgres 17 with `tenant_id` and RLS on every table; compliance graph schema (systems, data categories, purposes, legal basis, processors, consents, cases, evidence).
    - Keycloak SSO with roles Owner, DPO, Analyst, System owner, Auditor. Hash-chained audit log on every write.
    - DPDP readiness assessment: a guided questionnaire producing a gap list and a first readiness score on day one of onboarding.
-2. **Week 2: Data map**
+2. **Week 2: Data map** (built 6 Dec 2026 except the SaaS connectors: [build log](../build/2026-12-06-week2-data-map.md))
    - Scanner agent with Postgres, MySQL, S3 and file connectors; Presidio with Indian recognizers; only findings leave the client.
    - Two SaaS connectors chosen by pilots (for example Zoho and Salesforce).
    - Manual system inventory for anything not connected, so the map is complete from the start. RoPA export.

@@ -22,5 +22,13 @@ services:
     ports: ["8080:8080"]
     volumes: ["./dev/keycloak:/opt/keycloak/data/import:ro"]
 
+  mysql:  # only for agent connector tests: docker compose --profile agent-test up -d mysql
+    image: mysql:8.4
+    profiles: [agent-test]
+    environment:
+      MYSQL_ROOT_PASSWORD: root_dev
+      MYSQL_DATABASE: crm
+    ports: ["3307:3306"]
+
 volumes:
   pgdata:

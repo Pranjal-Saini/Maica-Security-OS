@@ -12,7 +12,9 @@ Logged from a full read of the vault on 6 Dec 2026. Each item needs a decision (
 ## Contradictions between notes
 1. **Roles.** The Settings wireframe has Admin, DPO, Analyst, Auditor. The [V1 build plan](v1-build-plan.md) and [threat model](../architecture/security-controls-and-threat-model.md) have Owner, DPO, Analyst, System owner, Auditor. *Provisionally built with the five-role set on 6 Dec 2026 ([D1](decision-log.md)); Youson to confirm.*
 2. **Vendor hub phase.** [Modules and phases](../product/modules-and-phases.md) says Phase 3; [Scaling roadmap](../architecture/scaling-roadmap.md) says Phase 2.
-3. **V1 connectors.** The Integrations screen ([wireframe](../product/wireframe-screens.md#integrations-screen-detail)) lists MongoDB and SharePoint / OneDrive as V1; the build plan's week 2 lists Postgres, MySQL, S3, files plus two SaaS connectors.
+3. **V1 connectors.** The Integrations screen ([wireframe](../product/wireframe-screens.md#integrations-screen-detail)) lists MongoDB and SharePoint / OneDrive as V1; the build plan's week 2 lists Postgres, MySQL, S3, files plus two SaaS connectors. *Provisionally built with the build plan's set on 6 Dec 2026 ([D13](decision-log.md)).*
+10. **Agent authentication.** The threat model specifies mTLS client certificates; Week 2 built one-time tokens plus Ed25519-signed requests instead ([D14](decision-log.md)). Confirm, or require mTLS at the edge as well.
+11. **Which two SaaS connectors?** Waiting for pilots (Zoho, Salesforce, HubSpot, Freshworks or an HRMS).
 
 ## Strategy
 4. **Unstructured discovery.** The strongest customer signal ([interviews](../research/2026-11-12-customer-interviews.md)) is that finding PII in images and video is the hardest part, yet OCR and video detection are Phase 2. Does any pilot make it a launch blocker?

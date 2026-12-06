@@ -2,13 +2,13 @@
 
 Compliance-and-security operating system for companies under India's DPDP Act 2023 / Rules 2025 (and GDPR). It connects to the software a client already runs, keeps a live record of what personal data they hold and why, runs the legal workflows (consent, notices, rights requests, breaches, vendors, audits), and enforces security controls. Every security event becomes compliance evidence.
 
-Status (6 Dec 2026): Week 1 (platform base) built and tested; Week 2 (data map) next. Decisions await Youson's confirmation.
+Status (6 Dec 2026): Weeks 1 (platform base) and 2 (agent, data map) built and tested; Week 3 (notices, consent, rights) next. Decisions await Youson's confirmation.
 
 ## Knowledge base
 This file is the brief. Everything else is in the Obsidian vault; start at [INDEX.md](INDEX.md) and read only the note the task needs.
 - Spec: `architecture/dpdp-gdpr-duty-map.md` (duty → module → evidence). A feature with no row there is out of scope.
 - Build order: `plan/v1-build-plan.md`. Pending: `plan/open-questions.md`. Made: `plan/decision-log.md`.
-- As built: `architecture/compliance-graph-schema.md`. Build logs: `build/`.
+- As built: `architecture/compliance-graph-schema.md`, `architecture/scanner-agent.md`. Build logs: `build/`.
 - Stack detail: `architecture/layers-and-tech-stack.md`. Controls: `architecture/security-controls-and-threat-model.md`.
 
 ## Non-negotiables
@@ -35,12 +35,13 @@ Python 3.13 + FastAPI · Celery on Redis · Postgres 17 + RLS · Presidio + spaC
 Monorepo: `api/` (FastAPI), `agent/` (Python, Docker), `web/` (Next.js), `sdk/` (JS consent SDK), `infra/` (Terraform). Create each folder in the week it's built.
 
 ## Commands
-`docker compose up -d` (Postgres :5434, Keycloak :8080) · in `api/`: `uv sync`, `uv run pytest -q`, `uv run python -m app.cli migrate`, `uv run uvicorn app.main:app --reload`. More: `build/dev-setup.md`.
+`docker compose up -d` (Postgres :5434, Keycloak :8080; MySQL :3307 via `--profile agent-test`) · in `api/`: `uv sync`, `uv run pytest -q`, `uv run python -m app.cli migrate`, `uv run uvicorn app.main:app --reload` · in `agent/`: `uv run pytest -q -rs`, `uv run python -m sos_agent scan --config agent.toml --dry-run`. More: `build/dev-setup.md`.
 
 ## Code conventions
 - New tables: `tenant_id ... default current_tenant()`, RLS policy, audit trigger and grants, all in the loop in the migration. Edges use composite `(tenant_id, x_id)` FKs.
 - New migrations are new numbered `api/migrations/NNN_*.sql` files; never edit an applied one.
-- Every security property gets a test against real Postgres (`api/tests/`).
+- Every security property gets a test against real Postgres (`api/tests/`). Anything that changes what the agent sends needs the canary test to still pass (`agent/tests/`).
+- Detector codes live in two places that must match: `agent/sos_agent/detect.py` and `api/app/agents.py` `CATEGORIES`.
 
 ## V1 scope (4 weeks, DPDP readiness core)
 1. Platform base: monorepo, graph schema with RLS, Keycloak roles, audit log, readiness questionnaire → gap list + score.

@@ -10,7 +10,7 @@ from psycopg import sql
 from psycopg.types.json import Jsonb
 from pydantic import BaseModel, ConfigDict
 
-from . import readiness
+from . import agents, datamap, readiness
 from .auth import ANALYST, AUDITOR, DPO, OWNER, ROLES, SYSTEM_OWNER, User, current_user, require
 from .db import pool, tenant_tx
 
@@ -141,6 +141,8 @@ for _slug, _table, _model in [
     ("processing-activities", "processing_activities", ProcessingActivity),
 ]:
     app.include_router(graph_router(_slug, _table, _model))
+app.include_router(agents.router)
+app.include_router(datamap.router)
 
 
 # ---- Readiness assessment --------------------------------------------------------------
