@@ -16,16 +16,20 @@ HOME_COUNTRY = "IN"  # ponytail: India-first; make it a tenant setting when non-
 @router.get("/data-map")
 def data_map(user: User = Depends(require(*ROLES))):
     with tenant_tx(user) as c:
-        systems = c.execute("select id, name, kind, country, connected, last_scan_at from systems order by name").fetchall()
-        found = c.execute(
-            "select f.system_id, d.id, d.name, d.code, d.sensitivity, count(*) as locations, sum(f.matches) as matches"
-            " from findings f join data_categories d on d.id = f.data_category_id"
-            " group by f.system_id, d.id order by d.name").fetchall()
-        declared = c.execute(
-            "select pa.system_id, d.id as category_id, d.name as category, pu.name as purpose, pu.legal_basis,"
-            " p.name as processor, p.country as processor_country, p.contract_signed"
-            " from processing_activities pa join data_categories d on d.id = pa.data_category_id"
-            " join purposes pu on pu.id = pa.purpose_id left join processors p on p.id = pa.processor_id").fetchall()
+        return build_data_map(c)
+
+
+def build_data_map(c) -> list[dict]:
+    systems = c.execute("select id, name, kind, country, connected, last_scan_at from systems order by name").fetchall()
+    found = c.execute(
+        "select f.system_id, d.id, d.name, d.code, d.sensitivity, count(*) as locations, sum(f.matches) as matches"
+        " from findings f join data_categories d on d.id = f.data_category_id"
+        " group by f.system_id, d.id order by d.name").fetchall()
+    declared = c.execute(
+        "select pa.system_id, d.id as category_id, d.name as category, pu.name as purpose, pu.legal_basis,"
+        " p.name as processor, p.country as processor_country, p.contract_signed"
+        " from processing_activities pa join data_categories d on d.id = pa.data_category_id"
+        " join purposes pu on pu.id = pa.purpose_id left join processors p on p.id = pa.processor_id").fetchall()
 
     by_sys_found, by_sys_declared = defaultdict(list), defaultdict(list)
     for f in found:
@@ -63,17 +67,25 @@ def _cell(v):
 def ropa(user: User = Depends(require(OWNER, DPO, AUDITOR))):
     """Record of processing activities (GDPR Art. 30; DPDP data map evidence). Each export is audited."""
     with tenant_tx(user) as c:
-        rows = c.execute(
-            "select s.name as system, s.country as system_country, d.name as data_category, d.sensitivity,"
-            " d.children, pu.name as purpose, pu.legal_basis, p.name as processor, p.country as processor_country,"
-            " p.contract_signed as processor_contract, pa.retention_days"
-            " from processing_activities pa join systems s on s.id = pa.system_id"
-            " join data_categories d on d.id = pa.data_category_id join purposes pu on pu.id = pa.purpose_id"
-            " left join processors p on p.id = pa.processor_id order by s.name, d.name, pu.name").fetchall()
+        rows = ropa_rows(c)
         c.execute("select log_event('EXPORT', %s::jsonb)", ('{"report": "ropa", "rows": %d}' % len(rows),))
+    return Response(ropa_csv(rows), media_type="text/csv",
+                    headers={"content-disposition": "attachment; filename=ropa.csv"})
+
+
+def ropa_rows(c) -> list[dict]:
+    return c.execute(
+        "select s.name as system, s.country as system_country, d.name as data_category, d.sensitivity,"
+        " d.children, pu.name as purpose, pu.legal_basis, p.name as processor, p.country as processor_country,"
+        " p.contract_signed as processor_contract, pa.retention_days"
+        " from processing_activities pa join systems s on s.id = pa.system_id"
+        " join data_categories d on d.id = pa.data_category_id join purposes pu on pu.id = pa.purpose_id"
+        " left join processors p on p.id = pa.processor_id order by s.name, d.name, pu.name").fetchall()
+
+
+def ropa_csv(rows) -> str:
     buf = io.StringIO()
     w = csv.writer(buf)
     w.writerow(ROPA_COLUMNS)
     w.writerows([_cell(r[k]) for k in ROPA_COLUMNS] for r in rows)
-    return Response(buf.getvalue(), media_type="text/csv",
-                    headers={"content-disposition": "attachment; filename=ropa.csv"})
+    return buf.getvalue()

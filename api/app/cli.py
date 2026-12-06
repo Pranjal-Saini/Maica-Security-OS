@@ -18,7 +18,7 @@ MIGRATIONS = Path(__file__).resolve().parent.parent / "migrations"
 def migrate(dsn=OWNER_DSN):
     with psycopg.connect(dsn, autocommit=True) as c:
         if not c.execute("select 1 from pg_roles where rolname = 'sos_app'").fetchone():
-            c.execute(sql.SQL("create role sos_app login password {}").format(sql.Literal(APP_DB_PASSWORD)))
+            c.execute(sql.SQL("create role sos_app login password {}").format(sql.Literal(APP_DB_PASSWORD)))  # nosemgrep: python.sqlalchemy.security.sqlalchemy-execute-raw-query.sqlalchemy-execute-raw-query
         c.execute("create table if not exists schema_migrations (name text primary key,"
                   " applied_at timestamptz not null default now())")
         done = {r[0] for r in c.execute("select name from schema_migrations")}

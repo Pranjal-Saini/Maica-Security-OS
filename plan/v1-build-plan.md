@@ -21,7 +21,7 @@ Start with what every Indian company must show by 13 May 2027: a data map, lawfu
 3. **Week 3: Notices, consent and rights** (built 6 Dec 2026: [build log](../build/2026-12-06-week3-consent-rights.md))
    - Notice builder with versioning and translations; consent banner and JS SDK; consent ledger with withdrawal pushed to systems by webhook.
    - Hosted rights and grievance portal: intake, identity check, one task per system from the data map, SLA timers, response pack.
-4. **Week 4: Breach response, dashboard, launch**
+4. **Week 4: Breach response, dashboard, launch** (built 6 Dec 2026 except pilot onboarding itself and the external pen test: [build log](../build/2026-12-06-week4-breach-dashboard.md))
    - Breach register with a 72-hour countdown, affected-person estimate from the data map, notice templates and a Board report draft.
    - Readiness dashboard: score per DPDP duty, open gaps, owners, evidence pack export.
    - Pen test of the agent channel and API, restore drill, runbooks, pilot onboarding.

@@ -14,3 +14,7 @@ __pycache__/
 
 # Node
 node_modules/
+.next/
+out/
+test-results/
+playwright-report/

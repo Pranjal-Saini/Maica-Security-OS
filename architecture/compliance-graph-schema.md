@@ -29,6 +29,9 @@ The data model as built (source of truth: `api/migrations/`, 001 for Week 1, 002
 | `outbox` | Pending webhooks and emails | Encrypted payload; retries with backoff; not audited |
 | `cases` | Rights requests and grievances | Encrypted requester and details; email code hash and attempts; `due_at` |
 | `case_tasks` | One task per system for a case | open, done, not_found; who and when |
+| `breaches` | Breach register and drills | `aware_at` (never in the future), `is_drill`, checklist jsonb, Board and people timestamps; 72-hour due time computed in queries |
+| `breach_systems` | Systems hit by a breach | Composite FKs; unique per (breach, system) |
+| `duty_owners` | Who owns each readiness duty | One owner email per duty per tenant |
 | `audit_log` | Hash-chained record of every write, plus events like exports | Append-only; written only by the trigger and `log_event()` |
 
 Not built yet: breach records and `evidence` (Week 4).
@@ -80,6 +83,11 @@ With no tenant set, `sos_app` sees nothing (tested).
 | Work rights cases and tasks | yes | yes | yes (masked) | yes (masked) | read (masked) |
 | Close a case | yes | yes | no | no | no |
 | Response pack | yes | yes | no | no | yes (masked) |
+| Report a breach, tick checklist steps | yes | yes | yes | yes | no |
+| Edit a breach, draft notices | yes | yes | no | no | no |
+| Read breaches and the dashboard | yes | yes | yes | yes | yes |
+| Assign duty owners | yes | yes | no | no | no |
+| Evidence pack | yes | yes | no | no | yes |
 
 The role set was picked on 6 Dec 2026 pending Youson's confirmation: see [Open questions](../plan/open-questions.md) and [Decision log](../plan/decision-log.md).
 

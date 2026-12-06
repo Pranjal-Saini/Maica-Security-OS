@@ -13,7 +13,7 @@ from psycopg import sql
 from psycopg.types.json import Jsonb
 from pydantic import BaseModel, ConfigDict
 
-from . import agents, consent, datamap, notices, readiness, rights
+from . import agents, breach, consent, dashboard, datamap, notices, readiness, rights
 from .auth import ANALYST, AUDITOR, DPO, OWNER, ROLES, SYSTEM_OWNER, User, current_user, require
 from .db import pool, tenant_tx
 
@@ -106,7 +106,7 @@ def graph_router(slug: str, table: str, Model: type[Entity]) -> APIRouter:
     @r.get("")
     def list_rows(user: User = Depends(require(*READ))):
         with tenant_tx(user) as c:
-            return c.execute(sql.SQL("select * from {} order by created_at").format(t)).fetchall()
+            return c.execute(sql.SQL("select * from {} order by created_at").format(t)).fetchall()  # nosemgrep: python.sqlalchemy.security.sqlalchemy-execute-raw-query.sqlalchemy-execute-raw-query
 
     @r.post("", status_code=201)
     def create(body: Model, user: User = Depends(require(*WRITE))):
@@ -114,7 +114,7 @@ def graph_router(slug: str, table: str, Model: type[Entity]) -> APIRouter:
         q = sql.SQL("insert into {} ({}) values ({}) returning *").format(
             t, sql.SQL(", ").join(map(sql.Identifier, d)), sql.SQL(", ").join(sql.Placeholder() * len(d)))
         with tenant_tx(user) as c:
-            return c.execute(q, list(d.values())).fetchone()
+            return c.execute(q, list(d.values())).fetchone()  # nosemgrep: python.sqlalchemy.security.sqlalchemy-execute-raw-query.sqlalchemy-execute-raw-query
 
     @r.patch("/{row_id}")
     def update(row_id: UUID, body: Model, user: User = Depends(require(*WRITE))):
@@ -122,7 +122,7 @@ def graph_router(slug: str, table: str, Model: type[Entity]) -> APIRouter:
         q = sql.SQL("update {} set {} where id = %s returning *").format(
             t, sql.SQL(", ").join(sql.SQL("{} = %s").format(sql.Identifier(k)) for k in d))
         with tenant_tx(user) as c:
-            row = c.execute(q, [*d.values(), row_id]).fetchone()
+            row = c.execute(q, [*d.values(), row_id]).fetchone()  # nosemgrep: python.sqlalchemy.security.sqlalchemy-execute-raw-query.sqlalchemy-execute-raw-query
         if not row:
             raise HTTPException(404, "not found")
         return row
@@ -130,7 +130,7 @@ def graph_router(slug: str, table: str, Model: type[Entity]) -> APIRouter:
     @r.delete("/{row_id}", status_code=204)
     def delete(row_id: UUID, user: User = Depends(require(*WRITE))):
         with tenant_tx(user) as c:
-            if not c.execute(sql.SQL("delete from {} where id = %s returning id").format(t), [row_id]).fetchone():
+            if not c.execute(sql.SQL("delete from {} where id = %s returning id").format(t), [row_id]).fetchone():  # nosemgrep: python.sqlalchemy.security.sqlalchemy-execute-raw-query.sqlalchemy-execute-raw-query
                 raise HTTPException(404, "not found")
 
     return r
@@ -144,13 +144,13 @@ for _slug, _table, _model in [
     ("processing-activities", "processing_activities", ProcessingActivity),
 ]:
     app.include_router(graph_router(_slug, _table, _model))
-for _r in (agents, datamap, notices, consent, rights):
+for _r in (agents, datamap, notices, consent, rights, breach, dashboard):
     app.include_router(_r.router)
 
 # Auth is bearer tokens, never cookies, so open CORS adds no ambient-credential risk; it lets the
 # consent SDK call /public/* from client sites. Per-site origin checks live in app/public.py.
-app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["GET", "POST"],
-                   allow_headers=["content-type"])
+app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["GET", "POST", "PATCH", "PUT", "DELETE"],  # nosemgrep: python.fastapi.security.wildcard-cors.wildcard-cors
+                   allow_headers=["content-type", "authorization"], expose_headers=["content-disposition"])
 app.mount("/static", StaticFiles(directory=Path(__file__).parent / "static"), name="static")
 _SDK = Path(__file__).resolve().parents[2] / "sdk"
 if _SDK.is_dir():  # dev convenience; in production the SDK is served from a CDN

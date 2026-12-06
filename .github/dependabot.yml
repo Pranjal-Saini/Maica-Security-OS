@@ -4,19 +4,35 @@ updates:
     directory: /api
     schedule:
       interval: weekly
+    cooldown:
+      default-days: 7   # skip versions younger than a week (hijacked-release window)
   - package-ecosystem: uv
     directory: /agent
     schedule:
       interval: weekly
+    cooldown:
+      default-days: 7   # skip versions younger than a week (hijacked-release window)
   - package-ecosystem: npm
     directory: /sdk
     schedule:
       interval: weekly
+    cooldown:
+      default-days: 7   # skip versions younger than a week (hijacked-release window)
+  - package-ecosystem: npm
+    directory: /web
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7   # skip versions younger than a week (hijacked-release window)
   - package-ecosystem: github-actions
     directory: /
     schedule:
       interval: weekly
+    cooldown:
+      default-days: 7   # skip versions younger than a week (hijacked-release window)
   - package-ecosystem: docker
     directories: [/, /agent]
     schedule:
       interval: weekly
+    cooldown:
+      default-days: 7   # skip versions younger than a week (hijacked-release window)

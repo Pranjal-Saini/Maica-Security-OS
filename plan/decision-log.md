@@ -9,6 +9,22 @@ aliases: [ADR, Decisions]
 
 Build decisions with their reasons, newest first. **Provisional** means it needs Youson's confirmation; everything else is an engineering call that can be revisited. Questions not yet decided stay in [Open questions](open-questions.md).
 
+## 6 Dec 2026 (Week 4)
+| # | Decision | Why | Status |
+| --- | --- | --- | --- |
+| D41 | The dashboard uses Next.js 16 (current release), not the 15 named in the stack note | `create-next-app` installs 16; same App Router, nothing in the plan depended on 15 | Done |
+| D42 | The dashboard is a static export (`output: "export"`, trailing slashes) rendered fully in the browser; sign-in is OIDC code + PKCE with `oidc-client-ts`, token in session storage | No Node server to run or patch; hosts on S3 + CloudFront; every permission is enforced by the API anyway | Done |
+| D43 | Detail pages take `?id=` instead of `/breaches/[id]` | Static export can't pre-render ids it doesn't know | Done |
+| D44 | Where the platform can check a duty itself (data map, notice, consent, rights, breach, processors, transfers), its evidence replaces the self-assessed answer | A score clients can't talk up; the "why" column says which source was used | Done |
+| D45 | The 72-hour Board clock runs from `aware_at`, which can be backdated but not set in the future; any staff role can report a breach, only Owner or DPO edit it | Whoever notices first must be able to start the clock; the deadline counts from awareness | **Provisional**: legal review of the 72 hours and the steps |
+| D46 | Drills are breaches with `is_drill = true`: same flow, DRILL on the drafts, excluded from the "missed 72 hours" count | The launch gate needs a drill end to end, and it should exercise the real path | Done |
+| D47 | The breach checklist is a fixed list in code; four steps write their own timestamp columns | The Board-facing timestamps are queryable evidence; the rest is a jsonb trail | Done |
+| D48 | Notice and Board-report templates are drafts only; the platform doesn't send them | Wording needs counsel; clients send through their own channels | Done |
+| D49 | The evidence pack is a zip with a SHA-256 manifest and the audit chain head; rights requests are exported without identities | Tamper-evident and safe to hand to auditors | Done |
+| D50 | The Week 4 pen test is automated: Gitleaks, Trivy and Semgrep, an auth test over every endpoint, the cross-tenant tests and the browser e2e. An external pen test happens before production go-live | No external tester was engaged yet; these catch the common classes | **Provisional**: book the external test |
+| D51 | Restore is proven by `dev/restore-drill.sh` (dump, restore, row counts, audit chain); production uses RDS point-in-time recovery plus nightly dumps (planned with Terraform) | The audit chain turns "restore worked" into a checkable fact | Done (dev); prod planned |
+| D52 | Semgrep false positives are suppressed inline by rule id (`# nosemgrep: <rule>`), never by turning rules off: the SQLAlchemy raw-query rule on psycopg code that only formats `sql.Identifier`s from model fields, and the wildcard CORS that D31 chose. CI actions are pinned to commit SHAs; Dependabot waits 7 days before proposing a release | Keeps `semgrep --error` meaningful in CI; pinning and the cooldown blunt hijacked-release attacks | Done |
+
 ## 6 Dec 2026 (Week 3)
 | # | Decision | Why | Status |
 | --- | --- | --- | --- |

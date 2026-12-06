@@ -17,6 +17,9 @@ Logged from a full read of the vault on 6 Dec 2026. Each item needs a decision (
 11. **Which two SaaS connectors?** Waiting for pilots (Zoho, Salesforce, HubSpot, Freshworks or an HRMS).
 12. **Rights SLA.** Built as 30 days from verification ([D32](decision-log.md)). Confirm against DPDP Rule 14 and each client's GDPR exposure.
 13. **Portal and banner languages.** Notices are multilingual, but the portal and banner buttons are English only. Which languages first (Hindi, Tamil …)?
+14. **External pen test.** Week 4 ran automated scans and auth tests only ([D50](decision-log.md)). Who runs the external test of the agent channel and API, and when, before production?
+15. **Key rotation gaps.** No rotation yet for site signing secrets (needs an overlap window) or `SOS_MASTER_KEY` (needs re-encryption, planned with KMS). See [Agent compromise and key rotation](../runbooks/agent-compromise-and-key-rotation.md).
+16. **Breach deadlines and steps.** Built as 72 hours from awareness to the detailed Board report, with an immediate intimation step and a CERT-In check ([D45](decision-log.md)). Confirm Rule 7's exact steps and the CERT-In window with counsel.
 
 ## Strategy
 4. **Unstructured discovery.** The strongest customer signal ([interviews](../research/2026-11-12-customer-interviews.md)) is that finding PII in images and video is the hardest part, yet OCR and video detection are Phase 2. Does any pilot make it a launch blocker?

@@ -77,6 +77,32 @@ cd sdk && npm install && npm test
 ```
 Embedding and signed principals: see the comment at the top of `sdk/src/consent.js` and [Notices, consent and rights](../architecture/consent-and-rights.md#consent-sdk-sdksrcconsentjs).
 
+## Web dashboard
+Needs Node 24. The API must be running on :8000.
+```sh
+cd web && npm install
+npm run dev                          # http://localhost:3000 with hot reload; signs in through Keycloak
+npm run lint && npm run build        # static export to web/out
+```
+Keycloak only allows redirects to `http://localhost:3000`. Settings: `NEXT_PUBLIC_API_URL` (default `http://localhost:8000`), `NEXT_PUBLIC_OIDC_AUTHORITY` (default the dev realm). Before changing Next.js code, read `web/AGENTS.md`: Next 16 differs from older docs.
+
+Browser e2e (real Keycloak, API and the built export):
+```sh
+cd web && npx playwright install chromium        # once
+npm run build && python -m http.server 3000 --bind 127.0.0.1 -d out   # second terminal
+npx playwright test
+```
+
+## Security scans and restore drill
+The same scanners as CI, run through Docker from the repo root:
+```sh
+docker run --rm -v "$PWD:/repo" zricethezav/gitleaks:latest detect --source /repo --redact
+docker run --rm -v "$PWD:/repo" -v trivy-cache:/root/.cache aquasec/trivy:latest fs --scanners vuln --severity HIGH,CRITICAL /repo/api/uv.lock
+docker run --rm -v "$PWD:/src" semgrep/semgrep semgrep scan --config p/default --metrics off /src/api /src/agent /src/web/src
+bash dev/restore-drill.sh            # see runbooks/backup-and-restore.md
+```
+On Git Bash for Windows, prefix with `MSYS_NO_PATHCONV=1` and use `$(pwd -W)`. Scans through the Windows bind mount are very slow: point Trivy at lockfiles, and give Semgrep a copy of the tracked sources (`git ls-files api agent sdk web/src | tar -cf - -T - | tar -xf - -C <dir>`).
+
 ## Ports and settings
 | Setting | Default | Notes |
 | --- | --- | --- |

@@ -2,13 +2,13 @@
 
 Compliance-and-security operating system for companies under India's DPDP Act 2023 / Rules 2025 (and GDPR). It connects to the software a client already runs, keeps a live record of what personal data they hold and why, runs the legal workflows (consent, notices, rights requests, breaches, vendors, audits), and enforces security controls. Every security event becomes compliance evidence.
 
-Status (6 Dec 2026): Weeks 1 to 3 built and tested (platform, agent + data map, notices + consent + rights); Week 4 (breach, dashboard, launch) next. Decisions await Youson's confirmation.
+Status (6 Dec 2026): V1 Weeks 1 to 4 built and tested (platform, agent + data map, notices + consent + rights, breach + dashboard + evidence pack). Next: pilot onboarding (`runbooks/pilot-onboarding.md`), external pen test, two SaaS connectors. Decisions await Youson's confirmation.
 
 ## Knowledge base
 This file is the brief; the Obsidian vault holds the rest. Start at [INDEX.md](INDEX.md) and read only the note the task needs.
 - Spec: `architecture/dpdp-gdpr-duty-map.md` (duty → module → evidence). A feature with no row there is out of scope.
 - Plan: `plan/v1-build-plan.md`. Pending: `plan/open-questions.md`. Made: `plan/decision-log.md`.
-- As built: `architecture/compliance-graph-schema.md`, `scanner-agent.md`, `consent-and-rights.md`. Build logs: `build/`.
+- As built: `architecture/compliance-graph-schema.md`, `scanner-agent.md`, `consent-and-rights.md`, `breach-and-dashboard.md`. Build logs: `build/`. Runbooks: `runbooks/`.
 
 ## Non-negotiables
 - **Raw personal data never leaves the client network.** Only the agent touches it and sends counts, never values (strict findings contract; canary test).
@@ -20,10 +20,10 @@ This file is the brief; the Obsidian vault holds the rest. Start at [INDEX.md](I
 - Plug in, don't replace. Map every feature to a DPDP/GDPR clause so its output is evidence.
 
 ## Architecture and stack
-Data plane in the client, control plane in AWS Mumbai. Postgres 17 compliance graph at the centre; modular monolith (each module owns its tables). Python 3.13 + FastAPI + psycopg (no ORM) · Presidio + spaCy with Indian recognizers · SQLAlchemy/boto3 in the agent · Keycloak · Postgres outbox + worker for webhooks/email (no Celery yet) · plain-JS consent SDK · Next.js 15 + shadcn planned for `web/` · Terraform planned for `infra/`. Create each folder in the week it's built.
+Data plane in the client, control plane in AWS Mumbai. Postgres 17 compliance graph at the centre; modular monolith (each module owns its tables). Python 3.13 + FastAPI + psycopg (no ORM) · Presidio + spaCy with Indian recognizers · SQLAlchemy/boto3 in the agent · Keycloak · Postgres outbox + worker for webhooks/email (no Celery yet) · plain-JS consent SDK · Next.js 16 static export + shadcn (Base UI) + oidc-client-ts in `web/` (read `web/AGENTS.md` first) · Terraform planned for `infra/`. Create each folder in the week it's built.
 
 ## Commands
-`docker compose up -d` (Postgres :5434, Keycloak :8080, Mailpit :8025; MySQL :3307 via `--profile agent-test`) · `api/`: `uv run pytest -q`, `uv run python -m app.cli migrate`, `uv run uvicorn app.main:app --reload`, `uv run python -m app.outbox` (both need `SOS_MASTER_KEY`) · `agent/`: `uv run pytest -q -rs` · `sdk/`: `npm test`. More: `build/dev-setup.md`.
+`docker compose up -d` (Postgres :5434, Keycloak :8080, Mailpit :8025; MySQL :3307 via `--profile agent-test`) · `api/`: `uv run pytest -q`, `uv run python -m app.cli migrate`, `uv run uvicorn app.main:app --reload`, `uv run python -m app.outbox` (both need `SOS_MASTER_KEY`) · `agent/`: `uv run pytest -q -rs` · `sdk/`: `npm test` · `web/`: `npm run lint`, `npm run build`, `npx playwright test` (needs API, Keycloak, export on :3000) · `bash dev/restore-drill.sh`. More: `build/dev-setup.md`.
 
 ## Code conventions
 - New tables: `tenant_id ... default current_tenant()`, RLS policy, audit trigger, grants, in the migration's loop. Edges use composite `(tenant_id, x_id)` FKs. New numbered migration per change; never edit an applied one.
@@ -32,7 +32,7 @@ Data plane in the client, control plane in AWS Mumbai. Postgres 17 compliance gr
 - Detector codes must match in `agent/sos_agent/detect.py` and `api/app/agents.py`.
 
 ## Remaining V1 scope
-Week 4: breach register with 72-hour countdown, readiness dashboard, evidence pack export, pen test, restore drill, runbooks, pilot onboarding. Two SaaS connectors once pilots choose.
+Pilot onboarding, external pen test, production infra (Terraform, KMS, RDS backups), two SaaS connectors once pilots choose.
 
 **Launch gate:** a pilot completes the assessment, connects 3+ systems, publishes a notice and banner, runs one rights request and one breach drill end to end, with zero raw personal data in our cloud.
 

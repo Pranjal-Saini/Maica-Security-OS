@@ -24,6 +24,7 @@ Entry point to the vault. Agent rules and the condensed brief are in [CLAUDE.md]
 - [Compliance graph schema](architecture/compliance-graph-schema.md): tables, tenant isolation, audit chain, data map, role permissions (as built).
 - [Scanner agent](architecture/scanner-agent.md): detectors, registration and signing, the findings contract (as built).
 - [Notices, consent and rights](architecture/consent-and-rights.md): notice builder, consent ledger and SDK, webhooks, rights portal (as built).
+- [Breach register, readiness dashboard and evidence pack](architecture/breach-and-dashboard.md): 72-hour clock, evidence-based score, evidence pack, web dashboard (as built).
 
 ## Plan
 - [V1 build plan](plan/v1-build-plan.md): the 4-week critical path and launch gate.
@@ -34,7 +35,14 @@ Entry point to the vault. Agent rules and the condensed brief are in [CLAUDE.md]
 - [Build log: Week 1 platform base](build/2026-12-06-week1-platform-base.md): what was built on 6 Dec 2026, how it was verified, what is left.
 - [Build log: Week 2 data map](build/2026-12-06-week2-data-map.md): scanner agent, data map, RoPA; verification and gaps.
 - [Build log: Week 3 notices, consent and rights](build/2026-12-06-week3-consent-rights.md): notices, consent, webhooks, rights portal; verification and gaps.
+- [Build log: Week 4 breach, dashboard and launch prep](build/2026-12-06-week4-breach-dashboard.md): breach register, dashboard, evidence pack, scans, restore drill; verification and gaps.
 - [Dev setup](build/dev-setup.md): run the stack, the agent, tests and tokens locally.
+
+## Runbooks
+- [Breach response](runbooks/breach-response.md): the first hour, 24 hours and 72 hours of a breach or drill.
+- [Backup and restore](runbooks/backup-and-restore.md): backups, restoring safely, the restore drill and its record.
+- [Agent compromise and key rotation](runbooks/agent-compromise-and-key-rotation.md): revoking an agent, rotating every secret, known gaps.
+- [Pilot onboarding](runbooks/pilot-onboarding.md): tenant setup to launch gate, step by step.
 
 ## Research
 - [Customer interviews, Nov 2026](research/2026-11-12-customer-interviews.md): GCC signal, the lawyer's feature list.

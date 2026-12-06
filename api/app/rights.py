@@ -152,7 +152,7 @@ STAFF = (OWNER, DPO, ANALYST, SYSTEM_OWNER)
 @router.get("/cases")
 def list_cases(status: str | None = None, user: User = Depends(require(*STAFF, AUDITOR))):
     with tenant_tx(user) as c:
-        rows = c.execute(CASE_SQL + " where status <> 'unverified' and (%s::text is null or status = %s)"
+        rows = c.execute(CASE_SQL + " where status <> 'unverified' and (%s::text is null or status = %s)"  # nosemgrep: python.sqlalchemy.security.sqlalchemy-execute-raw-query.sqlalchemy-execute-raw-query
                          " order by due_at nulls last", (status, status)).fetchall()
     return [_view(user, r) for r in rows]
 
@@ -166,7 +166,7 @@ def _tasks(c, case_id):
 @router.get("/cases/{case_id}")
 def get_case(case_id: UUID, user: User = Depends(require(*STAFF, AUDITOR))):
     with tenant_tx(user) as c:
-        case = c.execute(CASE_SQL + " where id = %s", (case_id,)).fetchone()
+        case = c.execute(CASE_SQL + " where id = %s", (case_id,)).fetchone()  # nosemgrep: python.sqlalchemy.security.sqlalchemy-execute-raw-query.sqlalchemy-execute-raw-query
         if not case:
             raise HTTPException(404, "not found")
         return _view(user, case, _tasks(c, case_id))
@@ -220,7 +220,7 @@ def close_case(case_id: UUID, body: CloseIn, user: User = Depends(require(OWNER,
 def response_pack(case_id: UUID, user: User = Depends(require(OWNER, DPO, AUDITOR))):
     """Evidence for one request: the case, every system task, and its timeline from the audit chain."""
     with tenant_tx(user) as c:
-        case = c.execute(CASE_SQL + " where id = %s", (case_id,)).fetchone()
+        case = c.execute(CASE_SQL + " where id = %s", (case_id,)).fetchone()  # nosemgrep: python.sqlalchemy.security.sqlalchemy-execute-raw-query.sqlalchemy-execute-raw-query
         if not case:
             raise HTTPException(404, "not found")
         tasks = _tasks(c, case_id)
