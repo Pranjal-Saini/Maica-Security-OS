@@ -9,6 +9,25 @@ aliases: [ADR, Decisions]
 
 Build decisions with their reasons, newest first. **Provisional** means it needs Youson's confirmation; everything else is an engineering call that can be revisited. Questions not yet decided stay in [Open questions](open-questions.md).
 
+## 6 Dec 2026 (Week 3)
+| # | Decision | Why | Status |
+| --- | --- | --- | --- |
+| D26 | Webhooks and emails go through a Postgres outbox table and a small worker, not Celery on Redis | Same delivery guarantees with no new infrastructure; the outbox is written in the same transaction as the change | Done |
+| D27 | The outbox worker connects as the owner role (it must see all tenants) | Simplest working option; replace with a dedicated role that can only read and update `outbox` | Done; tighten later |
+| D28 | Personal data we hold (consent ids, requester emails and details, outbox payloads, site and webhook secrets) is AES-256-GCM encrypted with per-tenant keys derived by HKDF from one master key; HMAC hashes for lookups | Meets "field-level encryption for DSR identity and consent records". The master key moves behind AWS KMS at deployment | Done |
+| D29 | The consent ledger is append-only, records only changes, and is not copied into the audit hash chain | Immutable by itself; copying every banner click into the chain would swamp it | Done |
+| D30 | Identified people must be signed by the client's backend (HMAC with the site secret); anonymous ids are `anon:<uuid>` | Stops anyone recording or withdrawing consent for a person they don't control | Done |
+| D31 | CORS is open for all origins; each site has an Origin allowlist checked on public endpoints | We use bearer tokens, never cookies, so open CORS adds no risk; the allowlist stops other sites writing into a ledger | Done |
+| D32 | Rights requests are due 30 days after verification | GDPR's one month; inside DPDP's 90-day outer limit (Rule 14, needs legal check) | **Provisional**: legal review |
+| D33 | Identity check is a 6-digit email code (30 min, 5 attempts); intake capped at 5 requests per hour per IP | Proves control of the address without accounts; limits email bombing | Done |
+| D34 | One manual task per system that holds personal data; automation is via the `rights_request.verified` webhook | Automatic erasure in client production databases needs per-column mapping and client sign-off; webhooks let clients automate now | Done |
+| D35 | Owners and DPOs see the requester's identity; Analysts, System owners and Auditors see a masked email | Matches "Analyst: masked data only"; least privilege for Auditors | Done |
+| D36 | A notice version holds every language; published versions are immutable (DB trigger); translations are written by people | Consent records point at the exact text shown; no machine translation of legal text | Done |
+| D37 | The hosted portal is a static page and script served by the API, with a strict CSP, English UI | No frontend build needed this week; the Next.js dashboard arrives in Week 4 | Done |
+| D38 | The consent SDK is plain JavaScript with no build step, served by the API in dev | Easiest possible embed for clients; move to a CDN at deployment | Done |
+| D39 | Rate limits are in memory, per API instance | Enough for V1 traffic; move to Redis or the AWS WAF when we run more than one instance | Done; revisit at scale |
+| D40 | Mailpit catches email in dev; production sends over SMTP (Amazon SES) | Same code path in both, and tests can read the inbox | Done |
+
 ## 6 Dec 2026 (Week 2)
 | # | Decision | Why | Status |
 | --- | --- | --- | --- |

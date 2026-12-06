@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Privacy requests</title>
+<style>
+  body { font: 16px/1.5 system-ui, sans-serif; max-width: 36rem; margin: 2rem auto; padding: 0 1rem; color: #1a1a1a; }
+  label { display: block; margin-top: 1rem; font-weight: 600; }
+  input, select, textarea, button { font: inherit; width: 100%; box-sizing: border-box; padding: .5rem; margin-top: .25rem; }
+  button { margin-top: 1.25rem; cursor: pointer; }
+  [hidden] { display: none; }
+  .note { color: #555; font-size: .9rem; }
+  .error { color: #b00020; }
+  .box { border: 1px solid #ccc; border-radius: 6px; padding: 1rem; margin-top: 1rem; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Privacy requests</h1>
+  <p class="note">Ask to see, correct or erase your personal data, nominate someone to act for you, or raise a grievance.</p>
+
+  <form id="request">
+    <label for="kind">What would you like to do?</label>
+    <select id="kind" required>
+      <option value="access">See my data</option>
+      <option value="correction">Correct my data</option>
+      <option value="erasure">Erase my data</option>
+      <option value="nomination">Nominate someone</option>
+      <option value="grievance">Raise a grievance</option>
+    </select>
+    <label for="email">Your email address</label>
+    <input id="email" type="email" required autocomplete="email">
+    <label for="details">Details (optional)</label>
+    <textarea id="details" rows="4" maxlength="5000"></textarea>
+    <button type="submit">Send request</button>
+  </form>
+
+  <form id="verify" hidden>
+    <p>We sent a 6-digit code to your email. Enter it to confirm the request.</p>
+    <label for="code">Code</label>
+    <input id="code" inputmode="numeric" pattern="\d{6}" maxlength="6" required autocomplete="one-time-code">
+    <button type="submit">Confirm</button>
+  </form>
+
+  <div id="status" class="box" hidden aria-live="polite"></div>
+  <p id="error" class="error" role="alert"></p>
+</main>
+<script src="/static/portal.js"></script>
+</body>
+</html>

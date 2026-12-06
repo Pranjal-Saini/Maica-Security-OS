@@ -14,12 +14,13 @@ import pytest
 HOST = os.environ.get("SOS_TEST_PG", "localhost:5434")
 OWNER = f"postgresql://sos_owner:sos_owner_dev@{HOST}"
 os.environ["SOS_APP_DSN"] = f"postgresql://sos_app:sos_app_dev@{HOST}/securityos_test"
+os.environ["SOS_MASTER_KEY"] = "dGVzdC1tYXN0ZXIta2V5LTMyLWJ5dGVzLWxvbmchISE="  # 32 test bytes  gitleaks:allow
 
 import jwt  # noqa: E402
 from cryptography.hazmat.primitives.asymmetric import rsa  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
 
-from app import auth, cli  # noqa: E402
+from app import auth, cli, public  # noqa: E402
 from app.main import app  # noqa: E402
 
 KEY = rsa.generate_private_key(public_exponent=65537, key_size=2048)
@@ -35,6 +36,11 @@ def client():
     cli.migrate(TEST_DSN)
     with TestClient(app) as tc:
         yield tc
+
+
+@pytest.fixture(autouse=True)
+def reset_rate_limits():
+    public._hits.clear()
 
 
 @pytest.fixture

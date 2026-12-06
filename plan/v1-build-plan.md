@@ -18,7 +18,7 @@ Start with what every Indian company must show by 13 May 2027: a data map, lawfu
    - Scanner agent with Postgres, MySQL, S3 and file connectors; Presidio with Indian recognizers; only findings leave the client.
    - Two SaaS connectors chosen by pilots (for example Zoho and Salesforce).
    - Manual system inventory for anything not connected, so the map is complete from the start. RoPA export.
-3. **Week 3: Notices, consent and rights**
+3. **Week 3: Notices, consent and rights** (built 6 Dec 2026: [build log](../build/2026-12-06-week3-consent-rights.md))
    - Notice builder with versioning and translations; consent banner and JS SDK; consent ledger with withdrawal pushed to systems by webhook.
    - Hosted rights and grievance portal: intake, identity check, one task per system from the data map, SLA timers, response pack.
 4. **Week 4: Breach response, dashboard, launch**

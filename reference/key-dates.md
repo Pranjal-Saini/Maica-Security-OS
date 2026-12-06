@@ -17,7 +17,7 @@ tags: [security-os, reference, timeline]
 - **20 Nov 2026:** architecture v0.1 (scanner-centric).
 - **23 Nov 2026:** product reframed as a compliance-and-security OS; architecture v0.2; 13-screen wireframe.
 - **24 Nov 2026:** wireframe screens explained; stack and scaling options restated; this knowledge base created.
-- **6 Dec 2026:** vault reviewed; CLAUDE.md and the root [index](../INDEX.md) added; contradictions logged in [Open questions](../plan/open-questions.md). Same day: Week 1 platform base ([build log](../build/2026-12-06-week1-platform-base.md)) and Week 2 data map ([build log](../build/2026-12-06-week2-data-map.md)) built and tested.
+- **6 Dec 2026:** vault reviewed; CLAUDE.md and the root [index](../INDEX.md) added; contradictions logged in [Open questions](../plan/open-questions.md). Same day: Week 1 platform base ([build log](../build/2026-12-06-week1-platform-base.md)) Week 2 data map ([build log](../build/2026-12-06-week2-data-map.md)) and Week 3 notices, consent and rights ([build log](../build/2026-12-06-week3-consent-rights.md)) built and tested.
 
 ## Planned
 - **V1:** about 4 weeks of build.

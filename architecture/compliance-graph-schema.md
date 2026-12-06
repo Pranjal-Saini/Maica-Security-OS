@@ -7,7 +7,7 @@ aliases: [Schema, Database]
 
 # Compliance graph schema
 
-The data model as built (source of truth: `api/migrations/`, 001 for Week 1 and 002 for Week 2). It implements decision 1 of the [Architecture overview](architecture-overview.md): one graph that every module reads and writes.
+The data model as built (source of truth: `api/migrations/`, 001 for Week 1, 002 for Week 2, 003 for Week 3). It implements decision 1 of the [Architecture overview](architecture-overview.md): one graph that every module reads and writes.
 
 ## Tables
 | Table | Holds | Key rules |
@@ -22,9 +22,23 @@ The data model as built (source of truth: `api/migrations/`, 001 for Week 1 and 
 | `agents` | Registered scanner agents | Ed25519 public key only; `revoked_at`; `last_seen_at` heartbeat (not audited) |
 | `agent_tokens` | One-time registration tokens | SHA-256 hash only, 24 h expiry, `used_at` |
 | `findings` | What agents discovered: system × location × data category | `matches`, `sampled`, `first_seen`. Unique per (system, location, category); deleted with the system |
+| `notices` | Notice versions, all languages in one row | Immutable once published (trigger) |
+| `sites` | Consent collection points; `id` is the public site key | `allowed_origins`, encrypted signing secret |
+| `consents` | Consent ledger: one event per change | Append-only (trigger + grants); encrypted principal + HMAC hash; notice version and language seen; not in the audit chain |
+| `webhooks` | Client endpoints for consent and rights events | Encrypted secret; Owner-only |
+| `outbox` | Pending webhooks and emails | Encrypted payload; retries with backoff; not audited |
+| `cases` | Rights requests and grievances | Encrypted requester and details; email code hash and attempts; `due_at` |
+| `case_tasks` | One task per system for a case | open, done, not_found; who and when |
 | `audit_log` | Hash-chained record of every write, plus events like exports | Append-only; written only by the trigger and `log_event()` |
 
-Not built yet, on purpose: `consents`, `cases` (rights requests, breaches) and `evidence`. They arrive in Weeks 3 and 4, when the modules that write them exist.
+Not built yet: breach records and `evidence` (Week 4).
+
+## Encryption
+Personal data the platform must hold is encrypted per field (`api/app/crypto.py`):
+- **AES-256-GCM**, with a per-tenant key derived by HKDF from one master key (`SOS_MASTER_KEY`). The tenant id is bound in as associated data, so ciphertext copied to another tenant won't decrypt.
+- **HMAC-SHA256 lookup hashes** (separate derived key) let us find a person by id or email without storing them in clear.
+- The API refuses to start encrypting without a master key; there is no default. In AWS the master key will be KMS-wrapped.
+- Encrypted: consent principals, requester emails and details, case responses, outbox payloads, site and webhook secrets.
 
 ## How tenant isolation works
 1. The API checks the Keycloak token and reads `tenant_id` from it, never from the request.
@@ -36,7 +50,7 @@ Not built yet, on purpose: `consents`, `cases` (rights requests, breaches) and `
 
 With no tenant set, `sos_app` sees nothing (tested).
 
-**Before a tenant is known** (agent registration and signature checks), two `security definer` functions run as owner and return only what that step needs: `agent_register()` burns a token and creates the agent; `agent_auth()` returns a live agent's tenant and public key. The [Scanner agent](scanner-agent.md) note covers the protocol.
+**Before a tenant is known** (agent registration and signature checks, public site requests), `security definer` functions run as owner and return only what that step needs: `agent_register()` burns a token and creates the agent; `agent_auth()` returns a live agent's tenant and public key; `site_lookup()` returns a site's tenant, origins and secret. The [Scanner agent](scanner-agent.md) note covers the protocol.
 
 ## How the audit log works
 - An `AFTER INSERT/UPDATE/DELETE` trigger on every table writes one entry, so no write can skip it, including writes that don't go through the API.
@@ -61,7 +75,12 @@ With no tenant set, `sos_app` sees nothing (tested).
 | Export the RoPA | yes | yes | no | no | yes |
 | Create agent registration tokens | yes | yes | no | no | no |
 | Revoke an agent | yes | no | no | no | no |
+| Notices, sites; consent lookup | yes | yes | no | no | no (notices: read) |
+| Webhooks | yes | read | no | no | no |
+| Work rights cases and tasks | yes | yes | yes (masked) | yes (masked) | read (masked) |
+| Close a case | yes | yes | no | no | no |
+| Response pack | yes | yes | no | no | yes (masked) |
 
 The role set was picked on 6 Dec 2026 pending Youson's confirmation: see [Open questions](../plan/open-questions.md) and [Decision log](../plan/decision-log.md).
 
-Related: [Architecture overview](architecture-overview.md), [Security controls and threat model](security-controls-and-threat-model.md), [DPDP and GDPR duty map](dpdp-gdpr-duty-map.md), [Build log: Week 1 platform base](../build/2026-12-06-week1-platform-base.md), [Scanner agent](scanner-agent.md)
+Related: [Architecture overview](architecture-overview.md), [Security controls and threat model](security-controls-and-threat-model.md), [DPDP and GDPR duty map](dpdp-gdpr-duty-map.md), [Build log: Week 1 platform base](../build/2026-12-06-week1-platform-base.md), [Scanner agent](scanner-agent.md), [Notices, consent and rights](consent-and-rights.md)

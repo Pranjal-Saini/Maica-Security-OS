@@ -1,0 +1,13 @@
+{
+  "name": "@securityos/consent",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Security OS consent banner and SDK. Plain JS, no build step.",
+  "main": "src/consent.js",
+  "scripts": {
+    "test": "node --test"
+  },
+  "devDependencies": {
+    "jsdom": "^31.0.1"
+  }
+}

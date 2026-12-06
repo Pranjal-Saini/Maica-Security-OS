@@ -11,13 +11,17 @@ How to run Security OS on a laptop. Needs Docker Desktop, Python 3.13 and [uv](h
 
 ## Start
 ```sh
-docker compose up -d                 # Postgres on :5434, Keycloak on :8080 (about 40 s to import the realm)
+docker compose up -d                 # Postgres :5434, Keycloak :8080 (~40 s to import), Mailpit :8025
 cd api
 uv sync                              # creates api/.venv
+export SOS_MASTER_KEY=$(python -c "import os,base64;print(base64.b64encode(os.urandom(32)).decode())")
+export SOS_WEBHOOK_ALLOW_PRIVATE=1   # dev only: lets webhooks hit localhost
 uv run python -m app.cli migrate
 uv run python -m app.cli create-tenant "Demo Co" --id 00000000-0000-0000-0000-000000000001
 uv run uvicorn app.main:app --reload # API on :8000, docs at http://localhost:8000/docs
+uv run python -m app.outbox         # second terminal: delivers webhooks and emails
 ```
+Keep the same `SOS_MASTER_KEY` for the API and the worker, and across restarts, or stored personal data can't be decrypted. Emails land in Mailpit at http://localhost:8025. The hosted portal is at `http://localhost:8000/portal/<site key>`, the SDK at `/sdk/consent.js`.
 
 ## Test
 ```sh
@@ -67,6 +71,12 @@ Agent tests: `cd agent && uv run pytest -q -rs`. They use the compose Postgres a
 
 Docker: `docker build -t securityos/agent:dev agent/`; usage is in the comment at the top of `agent/Dockerfile`.
 
+## Consent SDK
+```sh
+cd sdk && npm install && npm test
+```
+Embedding and signed principals: see the comment at the top of `sdk/src/consent.js` and [Notices, consent and rights](../architecture/consent-and-rights.md#consent-sdk-sdksrcconsentjs).
+
 ## Ports and settings
 | Setting | Default | Notes |
 | --- | --- | --- |
@@ -77,10 +87,13 @@ Docker: `docker build -t securityos/agent:dev agent/`; usage is in the comment a
 | `SOS_APP_DB_PASSWORD` | `sos_app_dev` | used when `migrate` creates the `sos_app` role |
 | `SOS_OIDC_ISSUER` | `http://localhost:8080/realms/securityos` | |
 | `SOS_OIDC_AUDIENCE` | `sos-api` | |
+| `SOS_MASTER_KEY` | none (required) | base64 of 32 random bytes; encrypts personal data |
+| `SOS_WEBHOOK_ALLOW_PRIVATE` | off | `1` in dev only |
+| `SOS_SMTP_HOST` / `SOS_SMTP_PORT` | `localhost` / `1025` (Mailpit) | plus `SOS_SMTP_STARTTLS`, `SOS_SMTP_USER`, `SOS_SMTP_PASSWORD`, `SOS_MAIL_FROM` in production |
 
 All passwords above are dev-only. Production secrets come from AWS Secrets Manager.
 
 ## Reset
 `docker compose down -v` deletes the database volume; then run `migrate` and `create-tenant` again.
 
-Related: [Build log: Week 1 platform base](2026-12-06-week1-platform-base.md), [Build log: Week 2 data map](2026-12-06-week2-data-map.md), [Scanner agent](../architecture/scanner-agent.md), [Compliance graph schema](../architecture/compliance-graph-schema.md)
+Related: [Build log: Week 1 platform base](2026-12-06-week1-platform-base.md), [Build log: Week 2 data map](2026-12-06-week2-data-map.md), [Build log: Week 3 notices, consent and rights](2026-12-06-week3-consent-rights.md), [Scanner agent](../architecture/scanner-agent.md), [Compliance graph schema](../architecture/compliance-graph-schema.md)

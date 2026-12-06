@@ -1,16 +1,19 @@
 import hashlib
 import json
 from contextlib import asynccontextmanager
+from pathlib import Path
 from uuid import UUID
 
 import psycopg
 from fastapi import APIRouter, Depends, FastAPI, HTTPException, Request
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
+from fastapi.staticfiles import StaticFiles
 from psycopg import sql
 from psycopg.types.json import Jsonb
 from pydantic import BaseModel, ConfigDict
 
-from . import agents, datamap, readiness
+from . import agents, consent, datamap, notices, readiness, rights
 from .auth import ANALYST, AUDITOR, DPO, OWNER, ROLES, SYSTEM_OWNER, User, current_user, require
 from .db import pool, tenant_tx
 
@@ -141,8 +144,17 @@ for _slug, _table, _model in [
     ("processing-activities", "processing_activities", ProcessingActivity),
 ]:
     app.include_router(graph_router(_slug, _table, _model))
-app.include_router(agents.router)
-app.include_router(datamap.router)
+for _r in (agents, datamap, notices, consent, rights):
+    app.include_router(_r.router)
+
+# Auth is bearer tokens, never cookies, so open CORS adds no ambient-credential risk; it lets the
+# consent SDK call /public/* from client sites. Per-site origin checks live in app/public.py.
+app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["GET", "POST"],
+                   allow_headers=["content-type"])
+app.mount("/static", StaticFiles(directory=Path(__file__).parent / "static"), name="static")
+_SDK = Path(__file__).resolve().parents[2] / "sdk"
+if _SDK.is_dir():  # dev convenience; in production the SDK is served from a CDN
+    app.mount("/sdk", StaticFiles(directory=_SDK / "src"), name="sdk")
 
 
 # ---- Readiness assessment --------------------------------------------------------------

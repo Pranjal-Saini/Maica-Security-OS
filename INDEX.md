@@ -23,6 +23,7 @@ Entry point to the vault. Agent rules and the condensed brief are in [CLAUDE.md]
 - [Scaling roadmap](architecture/scaling-roadmap.md): phases, deferred items, how new tech plugs in.
 - [Compliance graph schema](architecture/compliance-graph-schema.md): tables, tenant isolation, audit chain, data map, role permissions (as built).
 - [Scanner agent](architecture/scanner-agent.md): detectors, registration and signing, the findings contract (as built).
+- [Notices, consent and rights](architecture/consent-and-rights.md): notice builder, consent ledger and SDK, webhooks, rights portal (as built).
 
 ## Plan
 - [V1 build plan](plan/v1-build-plan.md): the 4-week critical path and launch gate.
@@ -32,6 +33,7 @@ Entry point to the vault. Agent rules and the condensed brief are in [CLAUDE.md]
 ## Build
 - [Build log: Week 1 platform base](build/2026-12-06-week1-platform-base.md): what was built on 6 Dec 2026, how it was verified, what is left.
 - [Build log: Week 2 data map](build/2026-12-06-week2-data-map.md): scanner agent, data map, RoPA; verification and gaps.
+- [Build log: Week 3 notices, consent and rights](build/2026-12-06-week3-consent-rights.md): notices, consent, webhooks, rights portal; verification and gaps.
 - [Dev setup](build/dev-setup.md): run the stack, the agent, tests and tokens locally.
 
 ## Research

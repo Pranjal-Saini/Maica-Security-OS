@@ -8,6 +8,10 @@ updates:
     directory: /agent
     schedule:
       interval: weekly
+  - package-ecosystem: npm
+    directory: /sdk
+    schedule:
+      interval: weekly
   - package-ecosystem: github-actions
     directory: /
     schedule:
