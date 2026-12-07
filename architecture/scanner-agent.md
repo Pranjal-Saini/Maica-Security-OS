@@ -14,7 +14,7 @@ The only part of Security OS that touches raw personal data. It runs inside the 
 2. **Sample**: the first 200 non-null values of each text or integer column; the first 200 non-empty lines of each text file or S3 object (first 1 MB). System schemas are skipped. Database sessions are set to read-only on top of read-only credentials.
 3. **Detect** with Presidio and spaCy (`en_core_web_sm`) plus Indian recognizers (below).
 4. **Count**: a category is reported for a location when at least 5% of samples contain it.
-5. **Redact** the location itself (a file name like `kyc_<Aadhaar>.txt` becomes `kyc_[IN_AADHAAR].txt`).
+5. **Redact** the location itself (a file name like `kyc_<Aadhaar>.txt` becomes `kyc_[IN_AADHAAR].txt`). Anything left that the control plane would refuse (10+ digits, a PAN shape, `@`) becomes `[REDACTED]`, so one odd table or file name can't get the whole scan rejected ([D56](../plan/decision-log.md)).
 6. **Send** one signed payload per source. `--dry-run` prints the exact payload instead, so a client's security team can inspect what leaves.
 
 ## Detectors

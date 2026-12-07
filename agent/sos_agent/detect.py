@@ -102,12 +102,18 @@ def detect(text: str) -> set[str]:
     return {h.entity_type for h in hits}
 
 
+# The shapes the control plane refuses in a location (VALUE_SHAPED in api/app/agents.py; keep in step).
+# Masked after Presidio so one odd table or file name can't get a whole scan rejected.
+VALUE_SHAPED = re.compile(r"\d{10,}|[A-Z]{5}\d{4}[A-Z]|[^\s/\\]*@[^\s/\\]*")
+
+
 def redact(text: str) -> str:
-    """Replace any PII in an outgoing string (e.g. a file path) with its category code."""
+    """Replace any PII in an outgoing string (e.g. a file path) with its category code, then mask
+    anything else value-shaped."""
     hits = engine().analyze(text=text, language="en", entities=list(CATEGORIES), score_threshold=MIN_SCORE)
     cut = len(text)
     for h in sorted(hits, key=lambda h: h.start, reverse=True):
         if h.end <= cut:  # skip spans overlapping one already replaced
             text = text[:h.start] + f"[{h.entity_type}]" + text[h.end:]
             cut = h.start
-    return text
+    return VALUE_SHAPED.sub("[REDACTED]", text)

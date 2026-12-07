@@ -1,6 +1,7 @@
 """Agent tests. Postgres (:5434) and MySQL (:3307, `docker compose --profile agent-test up -d mysql`)
 come from docker compose; S3 is mocked with moto. Tests needing a missing DB are skipped.
 """
+import re
 import json
 
 import pytest
@@ -60,6 +61,15 @@ def test_detect():
 def test_redact_paths():
     assert redact(f"kyc/{AADHAAR}.txt") == "kyc/[IN_AADHAAR].txt"
     assert redact("exports/customers.csv") == "exports/customers.csv"
+
+
+def test_redacted_locations_pass_the_control_plane_guard():
+    server_guard = re.compile(r"\d{10,}|[A-Z]{5}\d{4}[A-Z]|@")  # api/app/agents.py VALUE_SHAPED
+    for loc in ["crm.backup_1796562358.note", "s3://exports/user@host/2026.csv", "hr/ABCPE1234F_form.pdf",
+                "crm.customers.email"]:
+        out = redact(loc)
+        assert not server_guard.search(out), (loc, out)
+    assert redact("crm.customers.email") == "crm.customers.email"  # ordinary names pass unchanged
 
 
 def test_control_plane_must_be_https(tmp_path):

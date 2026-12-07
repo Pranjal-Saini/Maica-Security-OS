@@ -13,6 +13,7 @@ Build decisions with their reasons, newest first. **Provisional** means it needs
 | # | Decision | Why | Status |
 | --- | --- | --- | --- |
 | D53 | Dashboard links don't prefetch (`prefetch={false}`) | Next 16.5's static export writes segment prefetch files as `route/__next.route/__PAGE__.txt` but the client requests `route/__next.route.__PAGE__.txt`. On a plain static host these 404s left the page blank after navigation. Every page renders client-side anyway, so prefetch gains nothing | Done; revisit on a Next upgrade |
+| D56 | The agent masks the same value shapes the control plane refuses in a location (10+ digits, PAN shape, `@`) after Presidio redaction. The two regexes must stay in step | Found by the canary check: a table named `canary_<unix time>` got a whole scan rejected with 422. A pilot's `backup_1796562358` table would have done the same and left the data map empty | Done |
 | D55 | Deadline reminders go to the duty owner set on the dashboard (`rights`, `breach`), once per deadline: rights requests 7 days before and when overdue, breaches under 24 hours before the Board deadline and when overdue, drills included. No owner, no email | Uses the ownership the dashboard already records; once-only is a unique row per (kind, subject), and that row is audited evidence that the owner was told | Done; thresholds can change |
 | D54 | Browser e2e tests run one at a time | They share one dev database and Keycloak, and Python's static server stalled under parallel cold loads | Done |
 

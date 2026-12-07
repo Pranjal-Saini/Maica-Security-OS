@@ -23,13 +23,13 @@ This file is the brief; the Obsidian vault holds the rest. Start at [INDEX.md](I
 Data plane in the client, control plane in AWS Mumbai. Postgres 17 compliance graph at the centre; modular monolith (each module owns its tables). Python 3.13 + FastAPI + psycopg (no ORM) · Presidio + spaCy with Indian recognizers · SQLAlchemy/boto3 in the agent · Keycloak · Postgres outbox + worker for webhooks/email (no Celery yet) · plain-JS consent SDK · Next.js 16 static export + shadcn (Base UI) + oidc-client-ts in `web/` (read `web/AGENTS.md` first) · Terraform planned for `infra/`. Create each folder in the week it's built.
 
 ## Commands
-`docker compose up -d` (Postgres :5434, Keycloak :8080, Mailpit :8025; MySQL :3307 via `--profile agent-test`) · `api/`: `uv run pytest -q`, `uv run python -m app.cli migrate`, `uv run uvicorn app.main:app --reload`, `uv run python -m app.outbox` (both need `SOS_MASTER_KEY`) · `agent/`: `uv run pytest -q -rs` · `sdk/`: `npm test` · `web/`: `npm run lint`, `npm run build`, `npx playwright test` (needs API, Keycloak, export on :3000) · `bash dev/restore-drill.sh`. More: `build/dev-setup.md`.
+`docker compose up -d` (Postgres :5434, Keycloak :8080, Mailpit :8025; MySQL :3307 via `--profile agent-test`) · `api/`: `uv run pytest -q`, `uv run python -m app.cli migrate`, `uv run uvicorn app.main:app --reload`, `uv run python -m app.outbox` (both need `SOS_MASTER_KEY`) · `agent/`: `uv run pytest -q -rs` · `sdk/`: `npm test` · `web/`: `npm run lint`, `npm run build`, `npx playwright test` (needs API, Keycloak, export on :3000) · `bash dev/restore-drill.sh` · `agent/`: `uv run python ../dev/canary-check.py --api-log <log>` (launch-gate canary). More: `build/dev-setup.md`.
 
 ## Code conventions
 - New tables: `tenant_id ... default current_tenant()`, RLS policy, audit trigger, grants, in the migration's loop. Edges use composite `(tenant_id, x_id)` FKs. New numbered migration per change; never edit an applied one.
 - Every security property gets a test against real Postgres; mutation-check the important ones. Changes to what the agent sends must keep the canary test passing.
 - Webhooks and emails go through `app/outbox.py` in the same transaction as the change.
-- Detector codes must match in `agent/sos_agent/detect.py` and `api/app/agents.py`.
+- Detector codes and the `VALUE_SHAPED` location guard must match in `agent/sos_agent/detect.py` and `api/app/agents.py`.
 
 ## Remaining V1 scope
 Pilot onboarding, external pen test, production infra (Terraform, KMS, RDS backups), two SaaS connectors once pilots choose.

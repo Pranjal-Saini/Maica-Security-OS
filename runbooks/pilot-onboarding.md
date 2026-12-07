@@ -30,7 +30,7 @@ Takes a pilot client from nothing to the launch gate in the [V1 build plan](../p
 
 ## Gate check (us)
 - [ ] Steps 1, 3, 5, 6, 7 and 8 done.
-- [ ] Canary check: plant a known fake Aadhaar or PAN value in a test table, scan, then confirm the value appears nowhere in our database or logs (`grep` a database dump and the API logs). The agent test suite already proves the same for the agent's output.
+- [ ] Canary check: `cd agent && uv run python ../dev/canary-check.py --api-log <API log>` passes. It plants fresh fake Aadhaar, PAN, UPI, mobile and email values, runs the real agent, confirms they were detected, and finds none of them in a full database dump or the API log. In production, point it at a staging tenant, or run its steps by hand against the pilot's test table.
 - [ ] Audit chain verifies (`GET /audit/verify`).
 - [ ] The client's legal reviewer has signed off the notice and breach templates.
 
