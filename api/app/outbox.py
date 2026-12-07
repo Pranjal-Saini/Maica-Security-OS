@@ -22,7 +22,8 @@ from psycopg.rows import dict_row
 
 from . import crypto
 
-OWNER_DSN = os.environ.get("SOS_OWNER_DSN", "postgresql://sos_owner:sos_owner_dev@localhost:5434/securityos")
+# The worker's own login: every tenant's queue, nothing else (migrations/006_worker_role.sql).
+WORKER_DSN = os.environ.get("SOS_WORKER_DSN", "postgresql://sos_worker:sos_worker_dev@localhost:5434/securityos")
 MAX_ATTEMPTS = 10
 
 
@@ -95,8 +96,8 @@ def _deliver(job, http, smtp):
     r.raise_for_status()
 
 
-def run_once(dsn=OWNER_DSN, http=httpx, smtp=send_smtp, batch=50) -> int:
-    """Deliver due jobs across all tenants. Runs as the owner role (it must see every tenant).
+def run_once(dsn=WORKER_DSN, http=httpx, smtp=send_smtp, batch=50) -> int:
+    """Deliver due jobs across all tenants, as sos_worker.
     ponytail: holds row locks during HTTP calls; fine for small batches, split claim/deliver if slow."""
     with psycopg.connect(dsn, row_factory=dict_row) as c:
         jobs = c.execute(

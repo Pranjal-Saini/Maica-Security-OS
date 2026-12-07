@@ -6,7 +6,7 @@ from datetime import datetime, timedelta, timezone
 import psycopg
 
 from app.reminders import enqueue_reminders
-from conftest import TEST_DSN, token
+from conftest import TEST_DSN, WORKER_DSN, token
 from test_week3 import drain, setup, submit
 
 
@@ -17,7 +17,7 @@ def owner(client, tenant, duty):
 
 
 def mails_to(addr):
-    enqueue_reminders(TEST_DSN)
+    enqueue_reminders(WORKER_DSN)
     emails, _ = drain()
     return [(subj, body) for to, subj, body in emails if to == addr]
 
@@ -63,7 +63,7 @@ def test_breach_reminders_thresholds_drills_and_isolation(client, tenant):
     done = new("Reported", 60)
     client.post(f"/breaches/{done['id']}/checklist/report_board", json={"done": True}, headers=dpo)
 
-    enqueue_reminders(TEST_DSN)
+    enqueue_reminders(WORKER_DSN)
     emails, _ = drain()                              # one drain: see every recipient
     got = sorted(subj for addr, subj, _ in emails if addr == to)
     assert len(got) == 3, got
@@ -76,6 +76,6 @@ def test_breach_reminders_thresholds_drills_and_isolation(client, tenant):
 def test_no_duty_owner_no_reminder(client, tenant):
     client.post("/breaches", json={"title": "Unowned", "aware_at": (datetime.now(timezone.utc) - timedelta(hours=50)).isoformat()},
                 headers=token(tenant, "dpo"))
-    enqueue_reminders(TEST_DSN)
+    enqueue_reminders(WORKER_DSN)
     with psycopg.connect(TEST_DSN) as c:
         assert c.execute("select count(*) from reminders where tenant_id = %s", (tenant,)).fetchone()[0] == 0

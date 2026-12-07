@@ -51,6 +51,7 @@ Personal data the platform must hold is encrypted per field (`api/app/crypto.py`
 4. `tenant_id` defaults to `current_tenant()`, so the API never sends it; a body containing it is rejected.
 5. Edges use composite foreign keys `(tenant_id, x_id)`. Foreign-key checks skip RLS, so this is what stops a row linking to another tenant's row.
 6. The API logs in as `sos_app`, which does not own the tables, so RLS can't be bypassed. Migrations run as `sos_owner`.
+7. The outbox worker logs in as `sos_worker` ([D57](../plan/decision-log.md)). It sees every tenant's queue through policies that apply only to that role, and reads only the columns it needs: deadlines and owners, never requester identities, consents or the data map (tested, mutation-checked).
 
 With no tenant set, `sos_app` sees nothing (tested).
 

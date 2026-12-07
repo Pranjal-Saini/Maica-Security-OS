@@ -13,7 +13,7 @@ from . import outbox
 
 WEB_URL = os.environ.get("SOS_WEB_URL", "http://localhost:3000").rstrip("/")
 
-# Runs as the owner role across all tenants, like the rest of the worker.
+# Runs as sos_worker across all tenants; it can read only these columns (migrations/006_worker_role.sql).
 RIGHTS = ("select c.tenant_id, c.id, c.kind as what, c.due_at, false as is_drill, o.owner_email,"
           " case when c.due_at < now() then 'rights_overdue' else 'rights_due_soon' end as reminder"
           " from cases c join duty_owners o on o.tenant_id = c.tenant_id and o.duty = 'rights'"
@@ -46,7 +46,7 @@ def _message(r: dict) -> tuple[str, str]:
             f"The 72-hour Board report for breach \"{r['what']}\" is due on {due}.\nOpen it: {link}{footer}")
 
 
-def enqueue_reminders(dsn=outbox.OWNER_DSN) -> int:
+def enqueue_reminders(dsn=outbox.WORKER_DSN) -> int:
     """Queue every reminder that is due and not yet sent; returns how many were queued."""
     sent = 0
     with psycopg.connect(dsn, row_factory=dict_row) as c:

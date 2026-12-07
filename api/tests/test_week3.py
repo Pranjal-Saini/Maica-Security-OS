@@ -10,7 +10,7 @@ import pytest
 from cryptography.exceptions import InvalidTag
 
 from app import crypto, outbox
-from conftest import TEST_DSN, token
+from conftest import TEST_DSN, WORKER_DSN, token
 
 ORIGIN = "https://shop.example.com"
 
@@ -50,7 +50,7 @@ def drain(handler=None):
         calls.append(request)
         return handler(request) if handler else httpx.Response(200)
     with httpx.Client(transport=httpx.MockTransport(h)) as http:
-        outbox.run_once(TEST_DSN, http=http, smtp=lambda to, subj, body: emails.append((to, subj, body)), batch=1000)
+        outbox.run_once(WORKER_DSN, http=http, smtp=lambda to, subj, body: emails.append((to, subj, body)), batch=1000)
     return emails, calls
 
 

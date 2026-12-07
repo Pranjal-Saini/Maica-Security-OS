@@ -19,7 +19,7 @@ The working backlog after V1 Weeks 1 to 4. Ticked items link to where they were 
 - [x] **Assessment pre-filled** from the last saved answers (7 Dec).
 - [x] **Reminder emails** (7 Dec) through the outbox: rights requests due in 7 days or overdue; breaches with 24 hours left on the Board clock. Each reminder is sent once.
 - [x] **End-to-end canary check script** (7 Dec, `dev/canary-check.py`) for the launch gate. It plants known fake Aadhaar and PAN values in the test MySQL, runs the real agent, and proves the values appear nowhere in our database or API logs.
-- [ ] **Dedicated outbox worker role** instead of the owner role ([D27](decision-log.md)).
+- [x] **Dedicated outbox worker role** (7 Dec, [D57](decision-log.md)) instead of the owner role ([D27](decision-log.md)).
 - [ ] **Site signing-secret rotation** with an overlap window ([open question 15](open-questions.md), first half).
 - [ ] **Master key rotation tool**: re-encrypt every encrypted field under a new `SOS_MASTER_KEY` ([open question 15](open-questions.md), second half).
 - [ ] **Playwright in CI** with Keycloak and the API as services.

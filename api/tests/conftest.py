@@ -26,6 +26,7 @@ from app.main import app  # noqa: E402
 KEY = rsa.generate_private_key(public_exponent=65537, key_size=2048)
 auth.jwks = SimpleNamespace(get_signing_key_from_jwt=lambda token: SimpleNamespace(key=KEY.public_key()))
 TEST_DSN = f"{OWNER}/securityos_test"
+WORKER_DSN = f"postgresql://sos_worker:sos_worker_dev@{HOST}/securityos_test"  # the outbox worker's login
 
 
 @pytest.fixture(scope="session")

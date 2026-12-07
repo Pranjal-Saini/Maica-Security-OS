@@ -11,14 +11,17 @@ import psycopg
 from psycopg import sql
 
 OWNER_DSN = os.environ.get("SOS_OWNER_DSN", "postgresql://sos_owner:sos_owner_dev@localhost:5434/securityos")
-APP_DB_PASSWORD = os.environ.get("SOS_APP_DB_PASSWORD", "sos_app_dev")
+# Login roles the services use; both are created on first migrate.
+ROLES = {"sos_app": os.environ.get("SOS_APP_DB_PASSWORD", "sos_app_dev"),
+         "sos_worker": os.environ.get("SOS_WORKER_DB_PASSWORD", "sos_worker_dev")}
 MIGRATIONS = Path(__file__).resolve().parent.parent / "migrations"
 
 
 def migrate(dsn=OWNER_DSN):
     with psycopg.connect(dsn, autocommit=True) as c:
-        if not c.execute("select 1 from pg_roles where rolname = 'sos_app'").fetchone():
-            c.execute(sql.SQL("create role sos_app login password {}").format(sql.Literal(APP_DB_PASSWORD)))  # nosemgrep: python.sqlalchemy.security.sqlalchemy-execute-raw-query.sqlalchemy-execute-raw-query
+        for role, password in ROLES.items():
+            if not c.execute("select 1 from pg_roles where rolname = %s", (role,)).fetchone():
+                c.execute(sql.SQL("create role {} login password {}").format(sql.Identifier(role), sql.Literal(password)))  # nosemgrep: python.sqlalchemy.security.sqlalchemy-execute-raw-query.sqlalchemy-execute-raw-query
         c.execute("create table if not exists schema_migrations (name text primary key,"
                   " applied_at timestamptz not null default now())")
         done = {r[0] for r in c.execute("select name from schema_migrations")}

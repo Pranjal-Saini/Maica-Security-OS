@@ -111,6 +111,8 @@ On Git Bash for Windows, prefix with `MSYS_NO_PATHCONV=1` and use `$(pwd -W)`. S
 | `SOS_APP_DSN` | `postgresql://sos_app:sos_app_dev@localhost:5434/securityos` | the API's login; RLS applies |
 | `SOS_OWNER_DSN` | `postgresql://sos_owner:sos_owner_dev@localhost:5434/securityos` | migrations and CLI only |
 | `SOS_APP_DB_PASSWORD` | `sos_app_dev` | used when `migrate` creates the `sos_app` role |
+| `SOS_WORKER_DSN` | `postgresql://sos_worker:sos_worker_dev@localhost:5434/securityos` | the outbox worker's login |
+| `SOS_WORKER_DB_PASSWORD` | `sos_worker_dev` | used when `migrate` creates the `sos_worker` role |
 | `SOS_OIDC_ISSUER` | `http://localhost:8080/realms/securityos` | |
 | `SOS_OIDC_AUDIENCE` | `sos-api` | |
 | `SOS_MASTER_KEY` | none (required) | base64 of 32 random bytes; encrypts personal data |
