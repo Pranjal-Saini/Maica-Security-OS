@@ -18,3 +18,7 @@ node_modules/
 out/
 test-results/
 playwright-report/
+
+# Local agent skills, installed per machine
+.agents/
+skills-lock.json

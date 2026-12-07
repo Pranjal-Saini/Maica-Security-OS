@@ -2,7 +2,7 @@
 
 Compliance-and-security operating system for companies under India's DPDP Act 2023 / Rules 2025 (and GDPR). It connects to the software a client already runs, keeps a live record of what personal data they hold and why, runs the legal workflows (consent, notices, rights requests, breaches, vendors, audits), and enforces security controls. Every security event becomes compliance evidence.
 
-Status (7 Dec 2026): V1 Weeks 1 to 4 built and tested (platform, agent + data map, notices + consent + rights, breach + dashboard + evidence pack), plus the post-V1 hardening in `plan/todo.md` (all in-house items done). Next: pilot onboarding (`runbooks/pilot-onboarding.md`), external pen test, two SaaS connectors. Decisions await Youson's confirmation.
+Status (7 Dec 2026): V1 Weeks 1 to 4 built and tested (platform, agent + data map, notices + consent + rights, breach + dashboard + evidence pack), plus the post-V1 hardening in `plan/todo.md` (all in-house items done). Next: pilot onboarding (`runbooks/pilot-onboarding.md`), external pen test, two SaaS connectors. Provisional decisions approved by Pranjal 7 Dec 2026.
 
 ## Knowledge base
 This file is the brief; the Obsidian vault holds the rest. Start at [INDEX.md](INDEX.md) and read only the note the task needs.
@@ -14,7 +14,7 @@ This file is the brief; the Obsidian vault holds the rest. Start at [INDEX.md](I
 - **Raw personal data never leaves the client network.** Only the agent touches it and sends counts, never values (strict findings contract; canary test).
 - **Tenant isolation:** `tenant_id` + Postgres RLS on every table, tenant from the token or agent/site record, never the request body. Cross-tenant tests.
 - **Audit:** append-only hash-chained log on every write (actor, IP, time) plus `log_event()` for exports.
-- **Agent:** outbound-only, one-time registration, Ed25519-signed requests pinned to tenant (D14, provisional vs mTLS), non-root, read-only.
+- **Agent:** outbound-only, one-time registration, Ed25519-signed requests pinned to tenant (D14), non-root, read-only.
 - Personal data we must hold (consent ids, requester identity) is field-encrypted (`app/crypto.py`). Secrets never in code or images.
 - LLM calls (Claude API) opt-in, off by default, metadata-only.
 - Plug in, don't replace. Map every feature to a DPDP/GDPR clause so its output is evidence.

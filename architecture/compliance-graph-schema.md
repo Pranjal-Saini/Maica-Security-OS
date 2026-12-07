@@ -59,7 +59,7 @@ With no tenant set, `sos_app` sees nothing (tested).
 
 ## How the audit log works
 - An `AFTER INSERT/UPDATE/DELETE` trigger on every table writes one entry, so no write can skip it, including writes that don't go through the API.
-- `entry` is a JSON text: time, operation, table, the full row, actor, IP. Keeping the full row means the log also serves as **row version history** (the "versioned rows" in [Layers and tech stack](layers-and-tech-stack.md)).
+- `entry` is a JSON text: time, operation, table, the full row, actor, IP. Encrypted columns (`*_enc`) appear only as a `sha256:` fingerprint of their ciphertext since migration 008 ([D61](../plan/decision-log.md)), so the log never holds a copy a leaked key could open. Keeping the row means the log also serves as **row version history** (the "versioned rows" in [Layers and tech stack](layers-and-tech-stack.md)).
 - `hash = sha256(prev_hash ‖ entry)`, one chain per tenant. A per-tenant advisory lock stops the chain forking under concurrent writes (this relies on Postgres' default READ COMMITTED isolation).
 - `sos_app` may only `SELECT` the log. An update, delete or truncate raises an error, even for the owner.
 - Non-write events (RoPA exports so far) go into the same chain through `log_event(op, detail)`, which always appends to the caller's own tenant.
@@ -91,6 +91,6 @@ With no tenant set, `sos_app` sees nothing (tested).
 | Assign duty owners | yes | yes | no | no | no |
 | Evidence pack | yes | yes | no | no | yes |
 
-The role set was picked on 6 Dec 2026 pending Youson's confirmation: see [Open questions](../plan/open-questions.md) and [Decision log](../plan/decision-log.md).
+The role set was picked on 6 Dec 2026 and approved on 7 Dec 2026: see [Open questions](../plan/open-questions.md) and [Decision log](../plan/decision-log.md).
 
 Related: [Architecture overview](architecture-overview.md), [Security controls and threat model](security-controls-and-threat-model.md), [DPDP and GDPR duty map](dpdp-gdpr-duty-map.md), [Build log: Week 1 platform base](../build/2026-12-06-week1-platform-base.md), [Scanner agent](scanner-agent.md), [Notices, consent and rights](consent-and-rights.md)

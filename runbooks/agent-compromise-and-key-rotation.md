@@ -42,8 +42,6 @@ Do it when the key may have leaked, when someone who held it leaves, or yearly.
 
 Known limits:
 - Email codes pending during the rotation stop working; the requester asks for a new one.
-- Past audit entries keep copies of the old ciphertext, because the chain is append-only ([open question 17](../plan/open-questions.md)). If the *old* key leaked, those copies stay readable to whoever has it and the database.
-
-The remaining question on this page is logged in [Open questions](../plan/open-questions.md).
+- Audit entries written before migration 008 (7 Dec 2026) keep copies of the old ciphertext, because the chain is append-only. If the *old* key leaked, those copies stay readable to whoever has it and the database. Later entries hold only fingerprints ([D61](../plan/decision-log.md)).
 
 Related: [Scanner agent](../architecture/scanner-agent.md), [Security controls and threat model](../architecture/security-controls-and-threat-model.md), [Decision log](../plan/decision-log.md)

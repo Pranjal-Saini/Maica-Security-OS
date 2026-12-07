@@ -30,7 +30,7 @@ Entry point to the vault. Agent rules and the condensed brief are in [CLAUDE.md]
 - [V1 build plan](plan/v1-build-plan.md): the 4-week critical path and launch gate.
 - [Open questions](plan/open-questions.md): contradictions, strategy and timeline decisions pending.
 - [To-do list](plan/todo.md): the working backlog; what's being done now and what waits on whom.
-- [Decision log](plan/decision-log.md): build decisions with reasons; provisional ones need Youson's confirmation.
+- [Decision log](plan/decision-log.md): build decisions with reasons; the provisional ones were approved on 7 Dec 2026.
 
 ## Build
 - [Build log: Week 1 platform base](build/2026-12-06-week1-platform-base.md): what was built on 6 Dec 2026, how it was verified, what is left.

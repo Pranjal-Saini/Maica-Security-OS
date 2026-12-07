@@ -7,7 +7,7 @@ aliases: [ADR, Decisions]
 
 # Decision log
 
-Build decisions with their reasons, newest first. **Provisional** means it needs Youson's confirmation; everything else is an engineering call that can be revisited. Questions not yet decided stay in [Open questions](open-questions.md).
+Build decisions with their reasons, newest first. **Provisional** marked calls that needed sign-off; Pranjal approved all six (D1, D13, D14, D32, D45, D50) on 7 Dec 2026. Everything else is an engineering call that can be revisited. Questions not yet decided stay in [Open questions](open-questions.md).
 
 ## 7 Dec 2026 (after V1)
 | # | Decision | Why | Status |
@@ -20,6 +20,7 @@ Build decisions with their reasons, newest first. **Provisional** means it needs
 | D58 | Site secrets rotate with an overlap: the previous secret verifies for 0 to 720 hours (default 168), then `site_lookup()` stops returning it. A second rotation during an overlap drops the oldest secret. The UI accepts only an explicit number, since an empty answer must never mean "cut off now" | Clients sign from their own backends and need time to deploy; 0 handles leaks. Only one previous secret keeps the model simple | Done |
 | D59 | Master key rotation is an operator command run with services stopped. It re-encrypts every `*_enc` column, recomputes the keyed lookup hashes from the decrypted values, and writes a `KEY_ROTATION` event to every tenant's audit chain, all in one transaction. The consent ledger's append-only trigger is disabled only inside that transaction | All or nothing, and AES-GCM authentication makes a wrong old key abort before anything changes. Rewriting ciphertext doesn't change what any consent record says | Done |
 | D60 | Browser e2e runs in CI (job `web-e2e`) with Postgres and Keycloak started by `docker compose`, not as service containers. The API starts on a fresh database with a throwaway master key | Service containers start before checkout, so Keycloak couldn't get its `start-dev --import-realm` command or the realm file; compose keeps CI and the dev stack identical | Done |
+| D61 | Audit entries replace every `*_enc` column with `sha256:<hex>` of its ciphertext (migration 008); the rest of the row is kept as before (D4). Older entries are unchanged | Resolves open question 17: entries still show that an encrypted field was set or changed, but hold nothing a leaked master key opens, and a rotation leaves nothing behind under the old key. Approved by Pranjal | Done |
 
 ## 6 Dec 2026 (Week 4)
 | # | Decision | Why | Status |
@@ -28,12 +29,12 @@ Build decisions with their reasons, newest first. **Provisional** means it needs
 | D42 | The dashboard is a static export (`output: "export"`, trailing slashes) rendered fully in the browser; sign-in is OIDC code + PKCE with `oidc-client-ts`, token in session storage | No Node server to run or patch; hosts on S3 + CloudFront; every permission is enforced by the API anyway | Done |
 | D43 | Detail pages take `?id=` instead of `/breaches/[id]` | Static export can't pre-render ids it doesn't know | Done |
 | D44 | Where the platform can check a duty itself (data map, notice, consent, rights, breach, processors, transfers), its evidence replaces the self-assessed answer | A score clients can't talk up; the "why" column says which source was used | Done |
-| D45 | The 72-hour Board clock runs from `aware_at`, which can be backdated but not set in the future; any staff role can report a breach, only Owner or DPO edit it | Whoever notices first must be able to start the clock; the deadline counts from awareness | **Provisional**: legal review of the 72 hours and the steps |
+| D45 | The 72-hour Board clock runs from `aware_at`, which can be backdated but not set in the future; any staff role can report a breach, only Owner or DPO edit it | Whoever notices first must be able to start the clock; the deadline counts from awareness | Approved by Pranjal (7 Dec); legal review of the 72 hours and the steps still pending |
 | D46 | Drills are breaches with `is_drill = true`: same flow, DRILL on the drafts, excluded from the "missed 72 hours" count | The launch gate needs a drill end to end, and it should exercise the real path | Done |
 | D47 | The breach checklist is a fixed list in code; four steps write their own timestamp columns | The Board-facing timestamps are queryable evidence; the rest is a jsonb trail | Done |
 | D48 | Notice and Board-report templates are drafts only; the platform doesn't send them | Wording needs counsel; clients send through their own channels | Done |
 | D49 | The evidence pack is a zip with a SHA-256 manifest and the audit chain head; rights requests are exported without identities | Tamper-evident and safe to hand to auditors | Done |
-| D50 | The Week 4 pen test is automated: Gitleaks, Trivy and Semgrep, an auth test over every endpoint, the cross-tenant tests and the browser e2e. An external pen test happens before production go-live | No external tester was engaged yet; these catch the common classes | **Provisional**: book the external test |
+| D50 | The Week 4 pen test is automated: Gitleaks, Trivy and Semgrep, an auth test over every endpoint, the cross-tenant tests and the browser e2e. An external pen test happens before production go-live | No external tester was engaged yet; these catch the common classes | Approved by Pranjal (7 Dec); the external test is still to book |
 | D51 | Restore is proven by `dev/restore-drill.sh` (dump, restore, row counts, audit chain); production uses RDS point-in-time recovery plus nightly dumps (planned with Terraform) | The audit chain turns "restore worked" into a checkable fact | Done (dev); prod planned |
 | D52 | Semgrep false positives are suppressed inline by rule id (`# nosemgrep: <rule>`), never by turning rules off: the SQLAlchemy raw-query rule on psycopg code that only formats `sql.Identifier`s from model fields, and the wildcard CORS that D31 chose. CI actions are pinned to commit SHAs; Dependabot waits 7 days before proposing a release | Keeps `semgrep --error` meaningful in CI; pinning and the cooldown blunt hijacked-release attacks | Done |
 
@@ -46,7 +47,7 @@ Build decisions with their reasons, newest first. **Provisional** means it needs
 | D29 | The consent ledger is append-only, records only changes, and is not copied into the audit hash chain | Immutable by itself; copying every banner click into the chain would swamp it | Done |
 | D30 | Identified people must be signed by the client's backend (HMAC with the site secret); anonymous ids are `anon:<uuid>` | Stops anyone recording or withdrawing consent for a person they don't control | Done |
 | D31 | CORS is open for all origins; each site has an Origin allowlist checked on public endpoints | We use bearer tokens, never cookies, so open CORS adds no risk; the allowlist stops other sites writing into a ledger | Done |
-| D32 | Rights requests are due 30 days after verification | GDPR's one month; inside DPDP's 90-day outer limit (Rule 14, needs legal check) | **Provisional**: legal review |
+| D32 | Rights requests are due 30 days after verification | GDPR's one month; inside DPDP's 90-day outer limit (Rule 14, needs legal check) | Approved by Pranjal (7 Dec); legal review still pending |
 | D33 | Identity check is a 6-digit email code (30 min, 5 attempts); intake capped at 5 requests per hour per IP | Proves control of the address without accounts; limits email bombing | Done |
 | D34 | One manual task per system that holds personal data; automation is via the `rights_request.verified` webhook | Automatic erasure in client production databases needs per-column mapping and client sign-off; webhooks let clients automate now | Done |
 | D35 | Owners and DPOs see the requester's identity; Analysts, System owners and Auditors see a masked email | Matches "Analyst: masked data only"; least privilege for Auditors | Done |
@@ -59,8 +60,8 @@ Build decisions with their reasons, newest first. **Provisional** means it needs
 ## 6 Dec 2026 (Week 2)
 | # | Decision | Why | Status |
 | --- | --- | --- | --- |
-| D13 | V1 connectors are the build plan's set: Postgres, MySQL, S3, files. MongoDB and SharePoint come later | The build plan is the critical path; a new connector is one function in `agent/sos_agent/connectors.py` | **Provisional** |
-| D14 | Agents authenticate with a one-time registration token, then Ed25519-signed requests (key made on the agent, public key pinned to the tenant), instead of mTLS client certificates | Same guarantees (no shared secret, pinned to tenant, tamper-evident payloads) without running a CA, and it works behind any load balancer. mTLS can be added at the edge later | **Provisional**: changes a threat-model control |
+| D13 | V1 connectors are the build plan's set: Postgres, MySQL, S3, files. MongoDB and SharePoint come later | The build plan is the critical path; a new connector is one function in `agent/sos_agent/connectors.py` | Approved by Pranjal (7 Dec) |
+| D14 | Agents authenticate with a one-time registration token, then Ed25519-signed requests (key made on the agent, public key pinned to the tenant), instead of mTLS client certificates | Same guarantees (no shared secret, pinned to tenant, tamper-evident payloads) without running a CA, and it works behind any load balancer. mTLS can be added at the edge later | Approved by Pranjal (7 Dec) |
 | D15 | Findings carry counts only: no sample fingerprints, even HMAC'd | Strictly less data leaves the client than the threat model allows; add fingerprints only when a feature needs them | Done |
 | D16 | Each scan is the full picture for its system: removed findings are deleted, unchanged ones are not rewritten | The audit log then records only real changes in where personal data sits | Done |
 | D17 | Agent heartbeats (`last_seen_at`) are not audited; everything else on agents is | Heartbeats would flood the chain and aren't compliance events | Done |
@@ -74,30 +75,19 @@ Build decisions with their reasons, newest first. **Provisional** means it needs
 | D25 | MySQL for agent tests runs on port 3307, opt-in (`--profile agent-test`) | 3306 is used by a local MySQL on the dev machine | Done |
 
 ## 6 Dec 2026 (Week 1)
-| # | Decision | Why | Status |
-| --- | --- | --- | --- |
-| D1 | Roles are Owner, DPO, Analyst, System owner, Auditor | Matches the V1 build plan and threat model; chosen by Pranjal over the wireframe's four roles | **Provisional** |
-
+| #   | Decision                                             | Why                                                                                           | Status          |
+| --- | ---------------------------------------------------- | --------------------------------------------------------------------------------------------- | --------------- |
+| D1  | Roles are Owner, DPO, Analyst, System owner, Auditor | Matches the V1 build plan and threat model; chosen by Pranjal over the wireframe's four roles | Approved by Pranjal (7 Dec) |
 | D2 | Tenant comes from the token and is stored in a transaction-local setting; `tenant_id` columns default to it | The API never handles a tenant id, so it can't be spoofed through the request | Done |
-
 | D3 | The audit log is written by a database trigger, not by API code | No write can skip it, even ones made outside the API | Done |
-
 | D4 | The audit log keeps the full row, so it doubles as row version history | Meets "versioned rows" without a second history table | Done |
-
 | D5 | The database is the validator (NOT NULL, CHECK, composite FKs); API models only reject unknown fields | One place for the rules; bad input becomes a 422 | Done |
-
 | D6 | The API uses psycopg directly, with no ORM | Raw SQL keeps RLS and session settings obvious. SQLAlchemy stays planned for the agent's connectors | Done |
-
 | D7 | Plain SQL migrations with a small runner (`app.cli migrate`), not Alembic | Fewer moving parts; switch if migrations get complex | Done |
-
 | D8 | `consents`, `cases`, `evidence` tables wait for Weeks 3 and 4 | Their shape depends on modules not designed yet (and on field-level encryption) | Done |
-
 | D9 | Only `api/` exists; `agent/`, `web/`, `sdk/`, `infra/` are created in the week they are built | No empty scaffolding | Done |
-
 | D10 | Keycloak `tenant_id` is a declared user-profile attribute that only admins can edit | Users must never be able to change their own tenant | Done |
-
 | D11 | Readiness: one question per duty-map row, answers yes / partial / no / na, equal weights | Simple and traceable to the spec; weights can come later | Done; wording needs legal review |
-
 | D12 | Dev Postgres on port 5434 | 5432 and 5433 are used by local Postgres installs on the dev machine | Done |
 
 Related: [Open questions](open-questions.md), [Build log: Week 1 platform base](../build/2026-12-06-week1-platform-base.md), [Compliance graph schema](../architecture/compliance-graph-schema.md)

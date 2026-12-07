@@ -12,7 +12,7 @@ A privacy product that leaks data ends the company, so these controls ship in V1
 ## Controls built into V1
 | Control                | How it is built                                                                                                                                                                                                  |
 | ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Zero trust             | Every call authenticated and authorised: OIDC tokens for users, mTLS client certs for agents, short-lived service tokens between workers. No network location trusted, even inside the VPC.                      |
+| Zero trust             | Every call authenticated and authorised: OIDC tokens for users, Ed25519-signed requests for agents ([D14](../plan/decision-log.md)), short-lived service tokens between workers. No network location trusted, even inside the VPC.                      |
 | Metadata-only egress   | Agent sends findings, never raw values. A schema allowlist on the ingest endpoint rejects any field outside the findings contract. Sample fingerprints are HMAC-SHA256 with a per-tenant key held in the client. |
 | Outbound-only agent    | TLS 1.3 outward; no inbound ports. Images signed (Cosign) and verified on start; non-root with read-only DB credentials.                                                                                         |
 | Encryption             | At rest: AWS KMS envelope encryption for RDS, S3, backups, a data key per tenant. In transit: TLS 1.3. Sensitive columns (DSR requester identity, consent records) get field-level encryption.                   |
@@ -26,7 +26,7 @@ A privacy product that leaks data ends the company, so these controls ship in V1
 ## Threat model (STRIDE, top risks)
 | Threat | Example | Mitigation |
 | --- | --- | --- |
-| Spoofing | Fake agent registers and pulls jobs | One-time registration token, mTLS cert pinned to tenant, 30-day cert rotation |
+| Spoofing | Fake agent registers and pulls jobs | One-time registration token, Ed25519 key pinned to tenant, every request signed; revoke and re-register to rotate ([D14](../plan/decision-log.md)) |
 | Tampering | Attacker edits findings or audit log | Signed agent payloads, hash-chained log, Object Lock |
 | Repudiation | Admin denies deleting a DSR | Every mutation logged with actor, IP, timestamp |
 | Information disclosure | Raw PII leaks to SaaS logs or LLM prompts | Egress allowlist, log scrubbing, canary-value tests, LLM calls metadata-only and opt-in |
