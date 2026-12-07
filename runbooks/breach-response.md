@@ -15,7 +15,7 @@ Use this when personal data may have been exposed: at a client (they run it in S
 ## First hour
 1. **Record it.** Dashboard → Breaches → Report a breach. Give a short title and tick the affected systems; tick "This is a drill" only for drills. If you learned of it earlier, set `aware_at` through the API to that time.
 2. **Contain.** Revoke access, rotate exposed credentials, isolate the system. If an agent is involved, follow [Agent compromise and key rotation](agent-compromise-and-key-rotation.md). Tick *Contain* when done.
-3. **Name a lead** (Owner or DPO). Only they can edit the assessment and draft notices.
+3. **Name a lead** (Owner or DPO). Only they can edit the assessment and draft notices. The Breach duty owner gets an email when under 24 hours remain and again if the deadline passes.
 
 ## Within 24 hours
 4. **Assess.** The breach page lists affected data categories from the data map (sensitivity, children). Estimate how many people are affected and record the cause. Tick *Assess*.

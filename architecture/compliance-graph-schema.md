@@ -31,7 +31,8 @@ The data model as built (source of truth: `api/migrations/`, 001 for Week 1, 002
 | `case_tasks` | One task per system for a case | open, done, not_found; who and when |
 | `breaches` | Breach register and drills | `aware_at` (never in the future), `is_drill`, checklist jsonb, Board and people timestamps; 72-hour due time computed in queries |
 | `breach_systems` | Systems hit by a breach | Composite FKs; unique per (breach, system) |
-| `duty_owners` | Who owns each readiness duty | One owner email per duty per tenant |
+| `duty_owners` | Who owns each readiness duty | One owner email per duty per tenant; also the reminder recipient |
+| `reminders` | Deadline reminders sent | Unique per (kind, subject) so each goes once; written only by the worker; audited |
 | `audit_log` | Hash-chained record of every write, plus events like exports | Append-only; written only by the trigger and `log_event()` |
 
 Not built yet: breach records and `evidence` (Week 4).

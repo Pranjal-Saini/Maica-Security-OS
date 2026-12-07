@@ -49,6 +49,8 @@ One row per duty from the [duty map](dpdp-gdpr-duty-map.md), in the order of `re
 
 The other duties (security safeguards, retention, children, grievance officer and so on) stay self-assessed until a module can prove them. The score uses the same weights as the questionnaire. The dashboard also lists deadlines (open breaches and rights cases, soonest first), counts and days left to 13 May 2027. Owners for each duty are set by Owner or DPO.
 
+**Reminders** (`api/app/reminders.py`, run by the outbox worker every minute) email the `rights` duty owner when a request is 7 days from due and again when overdue. They email the `breach` duty owner when under 24 hours remain on the Board clock and again when it has passed (drills prefixed DRILL). Each goes once, recorded in `reminders` ([D55](../plan/decision-log.md)). Emails hold a link, never the requester's identity.
+
 ## Evidence pack (`GET /evidence-pack`)
 A zip for auditors and the Board: `readiness.json`, `data-map.json`, `ropa.csv`, `notices.json`, `consent-summary.json` (counts only), `breaches.json`, `rights-requests.csv` (no requester identities) and `audit-log.jsonl`. It also has a `manifest.json` with a SHA-256 for each file, plus the audit-chain check and head hash at export time. A recipient can recompute every hash and compare the head with a later export. Owner, DPO and Auditor can download; each export is written to the audit log.
 

@@ -25,7 +25,7 @@ Takes a pilot client from nothing to the launch gate in the [V1 build plan](../p
 | 6 | Create a site and embed the consent banner | Notice & consent → Create site; paste the embed code shown | Consent duty green |
 | 7 | Run one test rights request end to end | hosted portal `/portal/<site key>` → verify → tasks → close | case completed |
 | 8 | Run one breach drill end to end | Dashboard → Breaches, tick "This is a drill" ([runbook](breach-response.md)) | Breach duty green |
-| 9 | Assign an owner to every duty | Dashboard → Duties → assign | owners listed |
+| 9 | Assign an owner to every duty; the Rights and Breach owners get deadline reminders | Dashboard → Duties → assign | owners listed |
 | 10 | Download the evidence pack | Dashboard → Download evidence pack | zip with manifest |
 
 ## Gate check (us)

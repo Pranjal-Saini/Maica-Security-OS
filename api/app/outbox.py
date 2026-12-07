@@ -1,7 +1,7 @@
 """Transactional outbox: webhooks and emails are written in the same transaction as the change
 that caused them, then delivered by a worker with retries.
 
-  python -m app.outbox          # worker loop
+  python -m app.outbox          # worker loop; also queues deadline reminders (app/reminders.py) every minute
 
 Webhook requests carry  x-sos-event  and  x-sos-signature: t=<unix>,v1=<hex HMAC-SHA256(secret, "t.body")>.
 """
@@ -116,7 +116,15 @@ def run_once(dsn=OWNER_DSN, http=httpx, smtp=send_smtp, batch=50) -> int:
 
 
 if __name__ == "__main__":
+    from .reminders import enqueue_reminders
+    last_reminders = 0.0
     while True:
+        if time.monotonic() - last_reminders > 60:
+            last_reminders = time.monotonic()
+            try:
+                enqueue_reminders()
+            except Exception as e:  # a reminder bug must not stop delivery of everything else
+                print(f"reminders failed: {type(e).__name__}: {e}", flush=True)
         if run_once():
             continue
         time.sleep(5)

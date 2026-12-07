@@ -115,6 +115,7 @@ On Git Bash for Windows, prefix with `MSYS_NO_PATHCONV=1` and use `$(pwd -W)`. S
 | `SOS_OIDC_AUDIENCE` | `sos-api` | |
 | `SOS_MASTER_KEY` | none (required) | base64 of 32 random bytes; encrypts personal data |
 | `SOS_WEBHOOK_ALLOW_PRIVATE` | off | `1` in dev only |
+| `SOS_WEB_URL` | `http://localhost:3000` | dashboard base URL used in reminder email links |
 | `SOS_SMTP_HOST` / `SOS_SMTP_PORT` | `localhost` / `1025` (Mailpit) | plus `SOS_SMTP_STARTTLS`, `SOS_SMTP_USER`, `SOS_SMTP_PASSWORD`, `SOS_MAIL_FROM` in production |
 
 All passwords above are dev-only. Production secrets come from AWS Secrets Manager.
