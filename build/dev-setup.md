@@ -92,6 +92,7 @@ cd web && npx playwright install chromium        # once
 npm run build && python -m http.server 3000 --bind 127.0.0.1 -d out   # second terminal
 npx playwright test
 ```
+CI runs the same suite on every push (job `web-e2e` in `.github/workflows/ci.yml`): a fresh database, a throwaway master key, and the API log and Playwright traces uploaded if it fails.
 
 ## Security scans and restore drill
 The same scanners as CI, run through Docker from the repo root:

@@ -74,7 +74,7 @@ jobs:
       - run: npm ci
       - run: npm test
 
-  web-build:
+  web-e2e:  # lint, static export, then Playwright against the real API, Postgres and Keycloak
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -84,9 +84,39 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 24
+      - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6
+      - name: Start Postgres and Keycloak (realm import from dev/keycloak)
+        working-directory: .
+        run: docker compose up -d postgres keycloak
       - run: npm ci
       - run: npm run lint
-      - run: npm run build   # Playwright e2e needs Keycloak + API; run locally (build/dev-setup.md)
+      - run: npm run build
+      - run: npx playwright install --with-deps chromium
+      - name: Start the API on a fresh database
+        working-directory: api
+        run: |
+          key=$(python3 -c "import os,base64;print(base64.b64encode(os.urandom(32)).decode())")
+          echo "::add-mask::$key"
+          export SOS_MASTER_KEY=$key
+          uv sync --locked
+          until docker compose -f ../docker-compose.yml exec -T postgres pg_isready -h 127.0.0.1 -U sos_owner -d securityos; do sleep 2; done  # TCP: the init-time server is socket-only
+          uv run python -m app.cli migrate
+          uv run python -m app.cli create-tenant "Demo Co" --id 00000000-0000-0000-0000-000000000001
+          nohup uv run uvicorn app.main:app --port 8000 > ../api.log 2>&1 &
+          curl -sf --retry 30 --retry-connrefused --retry-delay 2 http://localhost:8000/healthz
+      - name: Serve the export and wait for Keycloak
+        run: |
+          nohup python3 -m http.server 3000 --bind 127.0.0.1 -d out > /dev/null 2>&1 &
+          curl -sf --retry 60 --retry-all-errors --retry-delay 3 http://localhost:8080/realms/securityos > /dev/null
+      - run: npx playwright test
+      - if: failure()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: e2e-failure
+          path: |
+            web/test-results
+            api.log
+          retention-days: 7
 
   security:
     runs-on: ubuntu-latest

@@ -2,7 +2,7 @@
 
 Compliance-and-security operating system for companies under India's DPDP Act 2023 / Rules 2025 (and GDPR). It connects to the software a client already runs, keeps a live record of what personal data they hold and why, runs the legal workflows (consent, notices, rights requests, breaches, vendors, audits), and enforces security controls. Every security event becomes compliance evidence.
 
-Status (6 Dec 2026): V1 Weeks 1 to 4 built and tested (platform, agent + data map, notices + consent + rights, breach + dashboard + evidence pack). Next: pilot onboarding (`runbooks/pilot-onboarding.md`), external pen test, two SaaS connectors. Decisions await Youson's confirmation.
+Status (7 Dec 2026): V1 Weeks 1 to 4 built and tested (platform, agent + data map, notices + consent + rights, breach + dashboard + evidence pack), plus the post-V1 hardening in `plan/todo.md` (all in-house items done). Next: pilot onboarding (`runbooks/pilot-onboarding.md`), external pen test, two SaaS connectors. Decisions await Youson's confirmation.
 
 ## Knowledge base
 This file is the brief; the Obsidian vault holds the rest. Start at [INDEX.md](INDEX.md) and read only the note the task needs.

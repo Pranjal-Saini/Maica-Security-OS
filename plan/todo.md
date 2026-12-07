@@ -22,8 +22,8 @@ The working backlog after V1 Weeks 1 to 4. Ticked items link to where they were 
 - [x] **Dedicated outbox worker role** (7 Dec, [D57](decision-log.md)) instead of the owner role ([D27](decision-log.md)).
 - [x] **Site signing-secret rotation** (7 Dec, [D58](decision-log.md)) with an overlap window ([open question 15](open-questions.md), first half).
 - [x] **Master key rotation tool** (7 Dec, [D59](decision-log.md)): re-encrypt every encrypted field under a new `SOS_MASTER_KEY` ([open question 15](open-questions.md), second half).
-- [ ] **Playwright in CI** with Keycloak and the API as services.
-- [ ] Docs for each finished item: build log, decisions, runbooks, schema note, INDEX, CLAUDE.md status; commit per milestone.
+- [x] **Playwright in CI** (7 Dec, [D60](decision-log.md)): the `web-e2e` job runs the browser suite against real Postgres, Keycloak and the API.
+- [x] Docs for each finished item: build log, decisions, runbooks, schema note, INDEX, CLAUDE.md status; commit per milestone.
 
 ## Waiting on someone else
 | Item | Waiting on | Where it's tracked |
