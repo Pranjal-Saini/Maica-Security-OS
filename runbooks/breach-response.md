@@ -34,6 +34,6 @@ Use this when personal data may have been exposed: at a client (they run it in S
 Run one per pilot as part of the launch gate, and at least yearly after that. Tick "This is a drill" and run every step. A drill reported within 72 hours turns the dashboard's Breach duty green.
 
 ## If the breach is in Security OS itself
-Check the canary test results and the audit chain first (`GET /audit/verify`). Raw personal data should never be in our cloud, so the usual exposure is metadata, consent identities or requester identities (encrypted at rest). Rotate `SOS_MASTER_KEY` only with a re-encryption plan; see [Backup and restore](backup-and-restore.md). Tell each affected tenant's DPO so they can run this runbook for their own customers.
+Check the canary test results and the audit chain first (`GET /audit/verify`). Raw personal data should never be in our cloud, so the usual exposure is metadata, consent identities or requester identities (encrypted at rest). If the master key may be exposed, rotate it ([Agent compromise and key rotation](agent-compromise-and-key-rotation.md#rotating-the-master-key)). Tell each affected tenant's DPO so they can run this runbook for their own customers.
 
 Related: [Breach register, readiness dashboard and evidence pack](../architecture/breach-and-dashboard.md), [Security controls and threat model](../architecture/security-controls-and-threat-model.md), [DPDP and GDPR duty map](../architecture/dpdp-gdpr-duty-map.md)

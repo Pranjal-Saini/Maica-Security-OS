@@ -2,6 +2,7 @@
 
 python -m app.cli migrate
 python -m app.cli create-tenant "Demo Co" [--id UUID]
+SOS_MASTER_KEY=<old> SOS_NEW_MASTER_KEY=<new> python -m app.cli rotate-master-key   # keys never on the command line
 """
 import argparse
 import os
@@ -48,8 +49,14 @@ if __name__ == "__main__":
     t = sub.add_parser("create-tenant")
     t.add_argument("name")
     t.add_argument("--id")
+    sub.add_parser("rotate-master-key", help="re-encrypt everything under SOS_NEW_MASTER_KEY")
     a = p.parse_args()
     if a.cmd == "migrate":
         migrate()
+    elif a.cmd == "rotate-master-key":
+        from . import crypto, rekey
+        print(rekey.rekey(OWNER_DSN, crypto.parse_master(os.environ.get("SOS_MASTER_KEY")),
+                          crypto.parse_master(os.environ.get("SOS_NEW_MASTER_KEY"), "SOS_NEW_MASTER_KEY")))
+        print("done: restart the API and the worker with SOS_MASTER_KEY set to the new key")
     else:
         print(create_tenant(a.name, a.id))

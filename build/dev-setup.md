@@ -122,6 +122,9 @@ On Git Bash for Windows, prefix with `MSYS_NO_PATHCONV=1` and use `$(pwd -W)`. S
 
 All passwords above are dev-only. Production secrets come from AWS Secrets Manager.
 
+## Rotate the master key
+See [Agent compromise and key rotation](../runbooks/agent-compromise-and-key-rotation.md#rotating-the-master-key). In dev: stop the API, run `SOS_MASTER_KEY=<old> SOS_NEW_MASTER_KEY=<new> uv run python -m app.cli rotate-master-key` in `api/`, then restart with the new key.
+
 ## Reset
 `docker compose down -v` deletes the database volume; then run `migrate` and `create-tenant` again.
 
