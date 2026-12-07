@@ -23,7 +23,7 @@ The working backlog after V1 Weeks 1 to 4. Ticked items link to where they were 
 - [x] **Site signing-secret rotation** (7 Dec, [D58](decision-log.md)) with an overlap window ([open question 15](open-questions.md), first half).
 - [x] **Master key rotation tool** (7 Dec, [D59](decision-log.md)): re-encrypt every encrypted field under a new `SOS_MASTER_KEY` ([open question 15](open-questions.md), second half).
 - [x] **Playwright in CI** (7 Dec, [D60](decision-log.md)): the `web-e2e` job runs the browser suite against real Postgres, Keycloak and the API.
-- [x] **Pranjal's approvals** (7 Dec): D1, D13, D14, D32, D45, D50 approved; encrypted columns kept out of audit entries ([D61](decision-log.md), open question 17); `.agents/` and `skills-lock.json` untracked (still in the history of the Week 2 commit); the Week 1 decision table fixed.
+- [x] **Pranjal's approvals** (7 Dec): D1, D13, D14, D32, D45, D50 approved; encrypted columns kept out of audit entries ([D61](decision-log.md), open question 17); `.agents/` and `skills-lock.json` untracked (still in the history of the Week 2 commit); the Week 1 decision table fixed. Portal and banner: English first ([D62](decision-log.md)).
 - [x] Docs for each finished item: build log, decisions, runbooks, schema note, INDEX, CLAUDE.md status; commit per milestone.
 
 ## Waiting on someone else
@@ -33,7 +33,6 @@ The working backlog after V1 Weeks 1 to 4. Ticked items link to where they were 
 | External pen test                                                   | Youson to book a tester                                           | [Open question 14](open-questions.md)               |
 | Two SaaS connectors                                                 | pilots to choose (Zoho, Salesforce, HubSpot, Freshworks, an HRMS) | [Open question 11](open-questions.md)               |
 | Production infra: Terraform, KMS, RDS backups, S3 + CloudFront      | AWS account, domain and budget                                    | [V1 build plan](v1-build-plan.md)                   |
-| Portal and banner languages                                         | which languages first                                             | [Open question 13](open-questions.md)               |
 | Legal review: breach steps, rights SLA, notice and template wording | counsel                                                           | [Open questions 12 and 16](open-questions.md)       |
 
 ## Not planned (deferred unless asked)
