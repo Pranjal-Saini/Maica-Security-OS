@@ -2,7 +2,7 @@
 #   docker run -d --read-only -e SOS_TOKEN=<one-time token> -e CRM_DSN=... \
 #     -v ./agent.toml:/config/agent.toml:ro -v sos-agent-state:/state securityos/agent
 # agent.toml should set state_dir = "/state". Release images are signed with Cosign (CI, planned).
-FROM python:3.13-slim
+FROM python:3.15-slim
 COPY --from=ghcr.io/astral-sh/uv:0.12 /uv /bin/uv
 WORKDIR /app
 ENV UV_COMPILE_BYTECODE=1 UV_LINK_MODE=copy
