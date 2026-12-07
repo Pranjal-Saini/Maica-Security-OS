@@ -1,20 +1,24 @@
 "use client";
+import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Loading, Status, fmt, useApiData } from "@/components/ui-bits";
 import { canAny, useSession } from "@/lib/session";
+import { AddSystem, RecordProcessing, type Prefill } from "./declare";
 
 type System = {
   id: string; name: string; kind: string; country: string | null; connected: boolean; last_scan_at: string | null;
   discovered: { id: string; name: string; sensitivity: string; locations: number }[];
-  declared: { category: string; purpose: string; legal_basis: string; processor: string | null }[];
+  declared: { category_id: string; category: string; purpose: string; legal_basis: string; processor: string | null }[];
   risks: { type: string; detail: string }[];
 };
 
 export default function DataMap() {
   const s = useSession();
-  const [systems, error] = useApiData<System[]>("/data-map");
+  const [systems, error, reload] = useApiData<System[]>("/data-map");
+  const [prefill, setPrefill] = useState<Prefill | null>(null);
   if (!systems) return <Loading error={error} />;
+  const write = canAny(s, "owner", "dpo", "analyst", "system_owner");
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between">
@@ -24,7 +28,7 @@ export default function DataMap() {
             Export RoPA (CSV)</Button>
         )}
       </div>
-      {systems.length === 0 && <p className="text-muted-foreground">No systems yet. Register a scanner agent or add systems through the API.</p>}
+      {systems.length === 0 && <p className="text-muted-foreground">No systems yet. Register a scanner agent on the Integrations page, or add systems by hand below.</p>}
       {systems.map((x) => (
         <Card key={x.id} data-testid="system">
           <CardHeader>
@@ -37,7 +41,10 @@ export default function DataMap() {
           </CardHeader>
           <CardContent className="grid gap-4 text-sm md:grid-cols-3">
             <div><h3 className="mb-1 font-medium">Discovered</h3>
-              {x.discovered.length ? x.discovered.map((f) => <div key={f.id}>{f.name} <Status value={f.sensitivity} /> <span className="text-xs text-muted-foreground">{f.locations} locations</span></div>)
+              {x.discovered.length ? x.discovered.map((f) => <div key={f.id}>{f.name} <Status value={f.sensitivity} /> <span className="text-xs text-muted-foreground">{f.locations} locations</span>
+                {write && !x.declared.some((d) => d.category_id === f.id) && (
+                  <Button variant="link" size="sm" onClick={() => { setPrefill({ system_id: x.id, data_category_id: f.id });
+                    document.getElementById("record-processing")?.scrollIntoView({ behavior: "smooth" }); }}>record purpose</Button>)}</div>)
                 : <span className="text-muted-foreground">nothing found</span>}</div>
             <div><h3 className="mb-1 font-medium">Declared processing</h3>
               {x.declared.length ? x.declared.map((d, i) => <div key={i}>{d.category} → {d.purpose} <span className="text-xs text-muted-foreground">({d.legal_basis.replace(/_/g, " ")}{d.processor ? `, via ${d.processor}` : ""})</span></div>)
@@ -48,6 +55,10 @@ export default function DataMap() {
           </CardContent>
         </Card>
       ))}
+      {write && <>
+        <RecordProcessing key={systems.length} prefill={prefill} onDone={reload} />  {/* remount refetches its lists after a system is added */}
+        <AddSystem onDone={reload} />
+      </>}
     </div>
   );
 }

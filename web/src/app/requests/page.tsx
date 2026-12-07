@@ -19,7 +19,7 @@ export default function Requests() {
             <TableBody>
               {cases.map((c) => (
                 <TableRow key={c.id}>
-                  <TableCell><Link className="underline" href={`/requests/view?id=${c.id}`}>{c.kind}</Link>
+                  <TableCell><Link prefetch={false} className="underline" href={`/requests/view?id=${c.id}`}>{c.kind}</Link>
                     <div className="text-xs text-muted-foreground">received {fmt(c.created_at)}</div></TableCell>
                   <TableCell>{c.requester}</TableCell>
                   <TableCell><Status value={c.status} />{c.overdue && <> <Status value="overdue" /></>}</TableCell>

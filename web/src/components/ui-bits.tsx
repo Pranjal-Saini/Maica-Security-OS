@@ -38,3 +38,14 @@ export function Loading({ error }: { error?: string | null }) {
 export const fmt = (iso: string | null | undefined) =>
   iso ? new Date(iso).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" }) : "—";
 
+
+/** A secret the API returns once (tokens, signing secrets): show it with a warning, never store it. */
+export function SecretOnce({ label, value, children }: { label: string; value: string; children?: React.ReactNode }) {
+  return (
+    <div className="space-y-2 rounded-md border border-amber-300 bg-amber-50 p-3 text-sm" role="alert">
+      <p className="font-medium">{label}: copy it now. It won&apos;t be shown again.</p>
+      <code className="block break-all rounded bg-white p-2" data-testid="secret">{value}</code>
+      {children}
+    </div>
+  );
+}

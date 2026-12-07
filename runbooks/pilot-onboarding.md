@@ -18,11 +18,11 @@ Takes a pilot client from nothing to the launch gate in the [V1 build plan](../p
 | # | Step | Where | Launch-gate evidence |
 | --- | --- | --- | --- |
 | 1 | Take the readiness assessment | Dashboard → Assessment | assessment saved, score shown |
-| 2 | Install the scanner agent on a host that can reach their data | `POST /agents/tokens`, then `sos_agent register` and `scan --dry-run`, then `scan` ([Dev setup](../build/dev-setup.md)) | agent listed |
-| 3 | Connect at least 3 systems (databases, S3, file shares); add the rest by hand | Agent config; graph API | 3+ systems in the data map |
-| 4 | Record a purpose and legal basis for every category found | Graph API / data map | Data map duty turns green |
-| 5 | Draft, review and publish the privacy notice | `POST /notices/draft` → edit → publish | Notice duty green |
-| 6 | Create a site and embed the consent banner | `POST /sites`; `<script src=…/sdk/consent.js>` | Consent duty green |
+| 2 | Install the scanner agent on a host that can reach their data | Integrations → New registration token; on the host `sos_agent register`, `scan --dry-run`, then `scan` ([Dev setup](../build/dev-setup.md)) | agent listed |
+| 3 | Connect at least 3 systems (databases, S3, file shares); add the rest by hand | Agent config; Data map → Add a system by hand | 3+ systems in the data map |
+| 4 | Record a purpose and legal basis for every category found | Data map → *record purpose* next to each finding | Data map duty turns green |
+| 5 | Draft, review and publish the privacy notice | Notice & consent → New draft from the data map → edit, add languages → Publish | Notice duty green |
+| 6 | Create a site and embed the consent banner | Notice & consent → Create site; paste the embed code shown | Consent duty green |
 | 7 | Run one test rights request end to end | hosted portal `/portal/<site key>` → verify → tasks → close | case completed |
 | 8 | Run one breach drill end to end | Dashboard → Breaches, tick "This is a drill" ([runbook](breach-response.md)) | Breach duty green |
 | 9 | Assign an owner to every duty | Dashboard → Duties → assign | owners listed |

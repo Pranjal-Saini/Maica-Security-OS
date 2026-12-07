@@ -36,7 +36,7 @@ export default function Overview() {
         <Card>
           <CardHeader><CardTitle className="text-sm text-muted-foreground">DPDP readiness</CardTitle></CardHeader>
           <CardContent><p className="text-4xl font-semibold" data-testid="score">{r.score}<span className="text-lg">/100</span></p>
-            <p className="text-xs text-muted-foreground">{r.assessed_at ? `assessed ${fmt(r.assessed_at)}` : <Link className="underline" href="/assessment">take the assessment</Link>}</p></CardContent>
+            <p className="text-xs text-muted-foreground">{r.assessed_at ? `assessed ${fmt(r.assessed_at)}` : <Link prefetch={false} className="underline" href="/assessment">take the assessment</Link>}</p></CardContent>
         </Card>
         <Card>
           <CardHeader><CardTitle className="text-sm text-muted-foreground">Days until 13 May 2027</CardTitle></CardHeader>
@@ -61,7 +61,7 @@ export default function Overview() {
             <ul className="space-y-1 text-sm">
               {d.deadlines.map((x) => (
                 <li key={x.id}>
-                  <Link className="underline" href={`/${x.kind === "breach" ? "breaches" : "requests"}/view?id=${x.id}`}>
+                  <Link prefetch={false} className="underline" href={`/${x.kind === "breach" ? "breaches" : "requests"}/view?id=${x.id}`}>
                     {x.kind === "breach" ? "Board report" : "Rights request"}: {x.label}</Link>
                   {x.is_drill && <> <Status value="drill" /></>} due {fmt(x.due_at)}
                   {new Date(x.due_at) < new Date() && <> <Status value="overdue" /></>}

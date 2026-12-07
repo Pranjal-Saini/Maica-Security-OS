@@ -69,7 +69,7 @@ export default function Breaches() {
             <TableBody>
               {list.map((b) => (
                 <TableRow key={b.id}>
-                  <TableCell><Link className="underline" href={`/breaches/view?id=${b.id}`}>{b.title}</Link>
+                  <TableCell><Link prefetch={false} className="underline" href={`/breaches/view?id=${b.id}`}>{b.title}</Link>
                     {b.is_drill && <> <Status value="drill" /></>}</TableCell>
                   <TableCell><Status value={b.status} /> <Status value={b.severity} /></TableCell>
                   <TableCell>{b.hours_left === null ? "reported" : b.overdue ? <Status value="overdue" /> : `${b.hours_left} h left`}

@@ -29,6 +29,7 @@ Entry point to the vault. Agent rules and the condensed brief are in [CLAUDE.md]
 ## Plan
 - [V1 build plan](plan/v1-build-plan.md): the 4-week critical path and launch gate.
 - [Open questions](plan/open-questions.md): contradictions, strategy and timeline decisions pending.
+- [To-do list](plan/todo.md): the working backlog; what's being done now and what waits on whom.
 - [Decision log](plan/decision-log.md): build decisions with reasons; provisional ones need Youson's confirmation.
 
 ## Build
@@ -36,6 +37,7 @@ Entry point to the vault. Agent rules and the condensed brief are in [CLAUDE.md]
 - [Build log: Week 2 data map](build/2026-12-06-week2-data-map.md): scanner agent, data map, RoPA; verification and gaps.
 - [Build log: Week 3 notices, consent and rights](build/2026-12-06-week3-consent-rights.md): notices, consent, webhooks, rights portal; verification and gaps.
 - [Build log: Week 4 breach, dashboard and launch prep](build/2026-12-06-week4-breach-dashboard.md): breach register, dashboard, evidence pack, scans, restore drill; verification and gaps.
+- [Build log: after V1, 7 Dec 2026](build/2026-12-07-after-v1.md): pilot path in the dashboard and the hardening items from the to-do list.
 - [Dev setup](build/dev-setup.md): run the stack, the agent, tests and tokens locally.
 
 ## Runbooks

@@ -25,6 +25,8 @@ const NAV = [
   ["/data-map", "Data map"],
   ["/requests", "Rights requests"],
   ["/breaches", "Breaches"],
+  ["/notices", "Notice & consent"],
+  ["/integrations", "Integrations"],
 ] as const;
 
 function rolesOf(user: User): string[] {
@@ -109,7 +111,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
             <span className="font-semibold">Security OS</span>
             <nav className="flex gap-4 text-sm">
               {NAV.map(([href, label]) => (
-                <Link key={href} href={href}
+                <Link key={href} href={href} prefetch={false}
                       className={pathname === href || (href !== "/" && pathname.startsWith(href))
                         ? "font-medium text-foreground" : "text-muted-foreground hover:text-foreground"}>
                   {label}

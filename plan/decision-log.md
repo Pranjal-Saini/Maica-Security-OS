@@ -9,6 +9,12 @@ aliases: [ADR, Decisions]
 
 Build decisions with their reasons, newest first. **Provisional** means it needs Youson's confirmation; everything else is an engineering call that can be revisited. Questions not yet decided stay in [Open questions](open-questions.md).
 
+## 7 Dec 2026 (after V1)
+| # | Decision | Why | Status |
+| --- | --- | --- | --- |
+| D53 | Dashboard links don't prefetch (`prefetch={false}`) | Next 16.5's static export writes segment prefetch files as `route/__next.route/__PAGE__.txt` but the client requests `route/__next.route.__PAGE__.txt`. On a plain static host these 404s left the page blank after navigation. Every page renders client-side anyway, so prefetch gains nothing | Done; revisit on a Next upgrade |
+| D54 | Browser e2e tests run one at a time | They share one dev database and Keycloak, and Python's static server stalled under parallel cold loads | Done |
+
 ## 6 Dec 2026 (Week 4)
 | # | Decision | Why | Status |
 | --- | --- | --- | --- |
