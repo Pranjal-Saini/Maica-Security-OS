@@ -116,10 +116,34 @@ def create_site(body: SiteIn, user: User = Depends(require(OWNER, DPO))):
     return {**row, "site_key": row["id"], "secret": secret}
 
 
+class RotateIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    overlap_hours: Annotated[int, Field(ge=0, le=720)] = 168  # 0 after a leak: the old secret stops at once
+
+
+@router.post("/sites/{site_id}/rotate-secret")
+def rotate_site_secret(site_id: UUID, body: RotateIn, user: User = Depends(require(OWNER, DPO))):
+    """New signing secret, shown once. The old one keeps verifying for overlap_hours so the client
+    can update its backends; a rotation during an earlier overlap drops the older secret."""
+    secret = secrets.token_urlsafe(32)
+    keep = body.overlap_hours > 0
+    with tenant_tx(user) as c:
+        row = c.execute(
+            "update sites set previous_secret_enc = case when %s then secret_enc end,"
+            " previous_expires_at = case when %s then now() + make_interval(hours => %s) end,"
+            " secret_enc = %s where id = %s returning id, previous_expires_at",
+            (keep, keep, body.overlap_hours, crypto.encrypt(user.tenant_id, secret), site_id)).fetchone()
+    if not row:
+        raise HTTPException(404, "not found")
+    return {"site_key": row["id"], "secret": secret, "previous_valid_until": row["previous_expires_at"]}
+
+
 @router.get("/sites")
 def list_sites(user: User = Depends(require(*ROLES))):
     with tenant_tx(user) as c:
-        return c.execute("select id, name, allowed_origins, created_at from sites order by created_at").fetchall()
+        return c.execute("select id, name, allowed_origins, created_at,"
+                         " case when previous_expires_at > now() then previous_expires_at end as previous_valid_until"
+                         " from sites order by created_at").fetchall()
 
 
 # ---- public -----------------------------------------------------------------------------

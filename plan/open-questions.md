@@ -18,7 +18,7 @@ Logged from a full read of the vault on 6 Dec 2026. Each item needs a decision (
 12. **Rights SLA.** Built as 30 days from verification ([D32](decision-log.md)). Confirm against DPDP Rule 14 and each client's GDPR exposure.
 13. **Portal and banner languages.** Notices are multilingual, but the portal and banner buttons are English only. Which languages first (Hindi, Tamil …)?
 14. **External pen test.** Week 4 ran automated scans and auth tests only ([D50](decision-log.md)). Who runs the external test of the agent channel and API, and when, before production?
-15. **Key rotation gaps.** No rotation yet for site signing secrets (needs an overlap window) or `SOS_MASTER_KEY` (needs re-encryption, planned with KMS). See [Agent compromise and key rotation](../runbooks/agent-compromise-and-key-rotation.md).
+15. **Key rotation gaps.** Site signing secrets: *resolved 7 Dec 2026*, rotation with an overlap window ([D58](decision-log.md)). Still open: `SOS_MASTER_KEY` (needs re-encryption, planned with KMS). See [Agent compromise and key rotation](../runbooks/agent-compromise-and-key-rotation.md).
 16. **Breach deadlines and steps.** Built as 72 hours from awareness to the detailed Board report, with an immediate intimation step and a CERT-In check ([D45](decision-log.md)). Confirm Rule 7's exact steps and the CERT-In window with counsel.
 
 ## Strategy

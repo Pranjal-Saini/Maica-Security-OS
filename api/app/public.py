@@ -37,6 +37,7 @@ class Site:
     tenant_id: str
     secret: str
     user: User  # tenant context for tenant_tx; actor is the site
+    previous: str | None = None  # the rotated-out secret, while its overlap window lasts
 
 
 def site_ctx(site_key: UUID, request: Request) -> Site:
@@ -49,8 +50,9 @@ def site_ctx(site_key: UUID, request: Request) -> Site:
         raise HTTPException(403, "origin not allowed for this site")
     tenant = str(row["tenant_id"])
     ip = request.client.host if request.client else ""
+    previous = row["previous_secret_enc"] and crypto.decrypt(tenant, row["previous_secret_enc"])
     return Site(str(site_key), tenant, crypto.decrypt(tenant, row["secret_enc"]),
-                User(f"site:{site_key}", tenant, frozenset(), ip))
+                User(f"site:{site_key}", tenant, frozenset(), ip), previous)
 
 
 def resolve_principal(site: Site, principal: str) -> str:
@@ -59,7 +61,7 @@ def resolve_principal(site: Site, principal: str) -> str:
     if ANON.fullmatch(principal):
         return principal
     value, _, sig = principal.rpartition(".")
-    expected = crypto.b64url(hmac.new(site.secret.encode(), value.encode(), "sha256").digest())
-    if not value or not hmac.compare_digest(sig, expected):
+    valid = [crypto.b64url(hmac.new(k.encode(), value.encode(), "sha256").digest()) for k in (site.secret, site.previous) if k]
+    if not value or not any(hmac.compare_digest(sig, v) for v in valid):
         raise HTTPException(401, "principal must be anon:<uuid> or signed with the site secret")
     return value

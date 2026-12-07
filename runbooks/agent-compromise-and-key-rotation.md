@@ -27,7 +27,7 @@ The agent is the only part of Security OS that touches raw personal data, and it
 | Agent key pair | Revoke and re-register (above). Do it yearly or when staff with host access leave | Works today |
 | Agent source credentials | Change at the source, update the agent config | Client-side |
 | Webhook signing secret | Delete the webhook and create it again (Owner); update the client's receiver | Works today; no overlap window |
-| Site signing secret | No endpoint yet: needs a rotate call that keeps the old secret valid for a short overlap | **Gap** |
+| Site signing secret | Notice & consent → site → *Rotate signing secret*. Enter the hours the old secret keeps working (168 is typical; 0 if it leaked), then update the client's backends with the new secret before then | Works today |
 | `SOS_MASTER_KEY` | No tool yet: every encrypted field must be re-encrypted under a new key. Planned with the move to AWS KMS | **Gap** |
 | Keycloak signing keys | Keycloak admin console → realm keys → add a new key, then retire the old one after token lifetime | Works today |
 

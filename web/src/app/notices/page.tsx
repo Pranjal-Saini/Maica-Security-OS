@@ -10,7 +10,7 @@ import { API_URL, canAny, useSession } from "@/lib/session";
 
 type Content = Record<string, { title: string; body: string }>;
 type Notice = { id: string; version: number; content: Content; published_at: string | null; created_at: string };
-type Site = { id: string; name: string; allowed_origins: string[]; created_at: string };
+type Site = { id: string; name: string; allowed_origins: string[]; created_at: string; previous_valid_until: string | null };
 
 const embed = (site: string) => `<script src="${API_URL}/sdk/consent.js"></script>
 <script>
@@ -57,7 +57,7 @@ export default function Notices() {
   const [sites, , reloadSites] = useApiData<Site[]>("/sites");
   const [editing, setEditing] = useState<{ id?: string; content: Content } | null>(null);
   const [siteForm, setSiteForm] = useState({ name: "", origins: "" });
-  const [created, setCreated] = useState<{ site_key: string; secret: string } | null>(null);
+  const [created, setCreated] = useState<{ site_key: string; secret: string; previous_valid_until?: string | null } | null>(null);
   if (!notices) return <Loading error={error} />;
   const lead = canAny(s, "owner", "dpo");
   const fail = (e: Error) => alert(e.message);
@@ -65,6 +65,18 @@ export default function Notices() {
   async function save(content: Content) {
     const init = { method: editing?.id ? "PATCH" : "POST", body: JSON.stringify({ content }) };
     await s.api(editing?.id ? `/notices/${editing.id}` : "/notices", init).then(() => { setEditing(null); reloadNotices(); }, fail);
+  }
+
+  async function rotate(site: Site) {
+    const answer = prompt(`Rotate the signing secret of "${site.name}"?
+
+Hours the old secret keeps working while you update your servers (0 if it leaked):`, "168");
+    if (answer === null) return;
+    if (!/^\d+$/.test(answer.trim()) || Number(answer) > 720) {  // empty must never mean "cut off now"
+      alert("Enter a whole number of hours from 0 to 720. Nothing was changed."); return;
+    }
+    await s.api<{ site_key: string; secret: string; previous_valid_until: string | null }>(`/sites/${site.id}/rotate-secret`,
+      { method: "POST", body: JSON.stringify({ overlap_hours: Number(answer) }) }).then((r) => { setCreated(r); reloadSites(); }, fail);
   }
 
   async function createSite() {
@@ -111,6 +123,9 @@ export default function Notices() {
         <CardContent className="space-y-4">
           {created && (
             <SecretOnce label="Site signing secret" value={created.secret}>
+              {created.previous_valid_until !== undefined && <p>{created.previous_valid_until
+                ? `The old secret keeps working until ${fmt(created.previous_valid_until)}. Update your servers before then.`
+                : "The old secret has stopped working."}</p>}
               <p>Embed code for site <code>{created.site_key}</code>:</p>
               <pre className="overflow-x-auto rounded bg-white p-2 text-xs">{embed(created.site_key)}</pre>
             </SecretOnce>
@@ -118,10 +133,12 @@ export default function Notices() {
           {(sites ?? []).map((x) => (
             <details key={x.id} className="border-t pt-3 text-sm" data-testid="site">
               <summary className="cursor-pointer"><span className="font-medium">{x.name}</span>
-                <span className="text-muted-foreground"> · {x.allowed_origins.join(", ") || "any origin"} · key {x.id}</span></summary>
+                <span className="text-muted-foreground"> · {x.allowed_origins.join(", ") || "any origin"} · key {x.id}</span>
+                {x.previous_valid_until && <span className="text-amber-800"> · old secret valid until {fmt(x.previous_valid_until)}</span>}</summary>
               <div className="mt-2 space-y-2">
                 <p>Rights portal: <a className="underline" href={`${API_URL}/portal/${x.id}`} target="_blank" rel="noreferrer">{`${API_URL}/portal/${x.id}`}</a></p>
                 <pre className="overflow-x-auto rounded bg-muted p-2 text-xs">{embed(x.id)}</pre>
+                {lead && <Button size="sm" variant="outline" onClick={() => rotate(x)}>Rotate signing secret</Button>}
               </div>
             </details>
           ))}

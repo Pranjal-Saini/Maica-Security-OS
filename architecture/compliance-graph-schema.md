@@ -23,7 +23,7 @@ The data model as built (source of truth: `api/migrations/`, 001 for Week 1, 002
 | `agent_tokens` | One-time registration tokens | SHA-256 hash only, 24 h expiry, `used_at` |
 | `findings` | What agents discovered: system × location × data category | `matches`, `sampled`, `first_seen`. Unique per (system, location, category); deleted with the system |
 | `notices` | Notice versions, all languages in one row | Immutable once published (trigger) |
-| `sites` | Consent collection points; `id` is the public site key | `allowed_origins`, encrypted signing secret |
+| `sites` | Consent collection points; `id` is the public site key | `allowed_origins`, encrypted signing secret; after a rotation, the previous secret and when it stops verifying |
 | `consents` | Consent ledger: one event per change | Append-only (trigger + grants); encrypted principal + HMAC hash; notice version and language seen; not in the audit chain |
 | `webhooks` | Client endpoints for consent and rights events | Encrypted secret; Owner-only |
 | `outbox` | Pending webhooks and emails | Encrypted payload; retries with backoff; not audited |

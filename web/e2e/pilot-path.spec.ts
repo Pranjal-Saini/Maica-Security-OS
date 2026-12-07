@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 
 // The launch-gate steps a pilot does in the dashboard (runbooks/pilot-onboarding.md), without the API docs.
 test("owner completes the pilot setup steps in the UI", async ({ page }) => {
-  page.on("dialog", (d) => d.accept());           // confirm() on publish
+  page.on("dialog", (d) => d.accept(d.type() === "prompt" ? "24" : undefined));  // confirm() on publish; overlap hours
   const tag = Date.now();
   await page.goto("/");
   await page.locator("#username").fill("owner@demo.test");
@@ -63,6 +63,9 @@ test("owner completes the pilot setup steps in the UI", async ({ page }) => {
   await page.getByRole("button", { name: "Create site" }).click();
   await expect(page.getByTestId("secret")).toHaveText(/.{30,}/);
   await expect(page.getByText("SecurityOS.init").first()).toBeVisible();
+  await page.getByTestId("site").filter({ hasText: `Website ${tag}` }).locator("summary").click();
+  await page.getByTestId("site").filter({ hasText: `Website ${tag}` }).getByRole("button", { name: "Rotate signing secret" }).click();
+  await expect(page.getByText("The old secret keeps working until")).toBeVisible();   // 24 h overlap
 
   // Dashboard picks up the evidence.
   await page.getByRole("link", { name: "Overview", exact: true }).click();
