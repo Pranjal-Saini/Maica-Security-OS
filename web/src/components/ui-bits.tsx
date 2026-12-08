@@ -11,6 +11,7 @@ const TONE: Record<string, string> = {
   open: "bg-sky-100 text-sky-900", not_found: "bg-slate-100 text-slate-900", low: "bg-slate-100 text-slate-900",
   no: "bg-red-100 text-red-900", overdue: "bg-red-100 text-red-900", high: "bg-red-100 text-red-900",
   rejected: "bg-slate-200 text-slate-900", drill: "bg-violet-100 text-violet-900",
+  healthy: "bg-emerald-100 text-emerald-900", available: "bg-emerald-100 text-emerald-900", stale: "bg-amber-100 text-amber-900",
 };
 
 export function Status({ value }: { value: string | null | undefined }) {

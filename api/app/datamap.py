@@ -20,7 +20,7 @@ def data_map(user: User = Depends(require(*ROLES))):
 
 
 def build_data_map(c) -> list[dict]:
-    systems = c.execute("select id, name, kind, country, connected, last_scan_at from systems order by name").fetchall()
+    systems = c.execute("select id, name, kind, country, connected, connector, last_scan_at from systems order by name").fetchall()
     found = c.execute(
         "select f.system_id, d.id, d.name, d.code, d.sensitivity, count(*) as locations, sum(f.matches) as matches"
         " from findings f join data_categories d on d.id = f.data_category_id"

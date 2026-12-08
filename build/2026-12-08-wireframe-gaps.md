@@ -81,4 +81,17 @@ Card: *Audit & reports*. New screen `/reports` and migration 012.
 - Mutation check: leaving `org_settings` out of the rotation fails the rotation test.
 - Playwright 6 of 6 pass (1 new: upload evidence, verify the chain, filter the log).
 
+## 5. Integrations
+Card: *Integrations*. Migration 013.
+- **Connected systems** with health: *healthy* (scanned in the last 2 days), *stale*, or *manual*.
+- **Connector catalogue:** what is available now (Postgres, MySQL, S3, files, webhooks, the consent SDK, Slack and Teams, the REST API) with how many systems each has connected, and what comes later (MongoDB, SharePoint, the SaaS CRMs, Tally, CDC, mobile and Python SDKs).
+- **Per-connector status** needed one new, optional field in the findings contract, `connector` ([D69](../plan/decision-log.md)). The agent sends its source type, and the API stores it on `systems`. Older agents leave it out and the stored value is kept. An unknown value is refused.
+- **Docker setup:** each new registration token now shows a starter `agent.toml` and the `docker run` command (read-only, restart policy, state volume, credentials as environment variables), as well as the Python commands. The image builds; run read-only against a mounted folder of fake data, it prints counts only and runs as uid 10001.
+
+**Verified:**
+- API 77 of 77 pass (1 new: connector stored, kept for older agents, unknown refused).
+- Agent 8 of 8 pass (MySQL test skipped in that run); the payload test now expects `connector`.
+- **Canary check passed** with the changed payload: 13 findings, no planted value in the database dump or the API log.
+- Playwright 7 of 7 pass (1 new: catalogue statuses and the Docker command with a token).
+
 Related: [Feature coverage](../product/feature-coverage.md), [Build log: after V1](2026-12-07-after-v1.md), [Wireframe screens explained](../product/wireframe-screens.md), [Compliance graph schema](../architecture/compliance-graph-schema.md)

@@ -176,3 +176,17 @@ def test_malformed_body_after_valid_signature(client, tenant, payload):
     r = client.post(PATH, content=payload, headers={"x-agent-id": a.id, "x-timestamp": ts,
                                                      "x-signature": base64.b64encode(sig).decode()})
     assert r.status_code == 422
+
+
+def test_connector_is_recorded_and_refused_outside_the_list(client, tenant):
+    a = Agent(client, tenant)
+    payload = scan(("crm.customers.pan", "IN_PAN", 3))
+    payload["system"]["connector"] = "mysql"
+    assert a.send(payload).status_code == 200
+    [system] = client.get("/data-map", headers=token(tenant, "auditor")).json()
+    assert system["connector"] == "mysql"
+    del payload["system"]["connector"]                       # an older agent: the recorded connector stays
+    assert a.send(payload).status_code == 200
+    assert client.get("/data-map", headers=token(tenant, "auditor")).json()[0]["connector"] == "mysql"
+    payload["system"]["connector"] = "oracle; drop table x"
+    assert a.send(payload).status_code == 422

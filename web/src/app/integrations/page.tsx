@@ -6,11 +6,62 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Loading, SecretOnce, Status, fmt, useApiData } from "@/components/ui-bits";
-import { canAny, useSession } from "@/lib/session";
+import { API_URL, canAny, useSession } from "@/lib/session";
 
 type Agent = { id: string; name: string; created_at: string; last_seen_at: string | null; revoked_at: string | null };
 type Hook = { id: string; url: string; events: string[]; created_at: string; pending: number; last_error: string | null };
 const EVENTS = ["consent.granted", "consent.withdrawn", "rights_request.verified", "rights_request.completed"];
+type Sys = { id: string; name: string; kind: string; connector: string | null; connected: boolean; last_scan_at: string | null };
+
+// The wireframe's connector catalogue. "agent" connectors run inside the client network (raw data never leaves).
+const CATALOGUE: { name: string; how: string; status: "available" | "later"; connector?: string; note?: string }[] = [
+  { name: "PostgreSQL", how: "scanner agent", status: "available", connector: "postgres" },
+  { name: "MySQL / MariaDB", how: "scanner agent", status: "available", connector: "mysql" },
+  { name: "Amazon S3", how: "scanner agent", status: "available", connector: "s3" },
+  { name: "File shares and folders", how: "scanner agent", status: "available", connector: "files" },
+  { name: "Webhooks", how: "signed events to your systems", status: "available" },
+  { name: "Consent banner SDK (JavaScript)", how: "embed on your site", status: "available" },
+  { name: "Slack / Microsoft Teams alerts", how: "Settings → Alerts", status: "available" },
+  { name: "REST API", how: "API keys in Settings", status: "available" },
+  { name: "MongoDB", how: "scanner agent", status: "later" },
+  { name: "SharePoint / OneDrive", how: "scanner agent", status: "later" },
+  { name: "Zoho CRM, Salesforce, HubSpot, Freshworks", how: "SaaS connector", status: "later", note: "the first two are chosen with pilot clients" },
+  { name: "Tally / ERP", how: "connector", status: "later", note: "phase 2" },
+  { name: "Kafka / CDC real-time sync", how: "connector", status: "later", note: "phase 3" },
+  { name: "Android, iOS and Python SDKs", how: "SDK", status: "later" },
+];
+const DAY = 86_400_000;
+const health = (x: Sys) => !x.connected ? "manual"
+  : x.last_scan_at && Date.now() - new Date(x.last_scan_at).getTime() < 2 * DAY ? "healthy" : "stale";
+
+function Catalogue() {
+  const [systems, error] = useApiData<Sys[]>("/data-map");
+  if (!systems) return <Loading error={error} />;
+  return (
+    <Card>
+      <CardHeader><CardTitle>Connected systems</CardTitle>
+        <p className="text-sm text-muted-foreground">Healthy: scanned in the last 2 days. Stale: the agent hasn&apos;t reported for longer; check it&apos;s running.</p></CardHeader>
+      <CardContent className="space-y-1 text-sm">
+        {systems.map((x) => (
+          <div key={x.id} className="flex flex-wrap items-center gap-2 border-t pt-1.5" data-testid="connected-system">
+            <span className="min-w-48 font-medium">{x.name}</span><Status value={health(x)} />
+            <span className="text-muted-foreground">{x.connector ?? x.kind.replace("_", " ")}{x.last_scan_at ? ` · last scan ${fmt(x.last_scan_at)}` : ""}</span>
+          </div>))}
+        {systems.length === 0 && <p className="text-muted-foreground">Nothing connected yet.</p>}
+        <h3 className="pt-4 font-medium">Connector catalogue</h3>
+        <table className="w-full"><tbody>{CATALOGUE.map((c) => {
+          const n = c.connector ? systems.filter((x) => x.connector === c.connector).length : 0;
+          return (
+            <tr key={c.name} className="border-t" data-testid="catalogue-item">
+              <td className="py-1.5 font-medium">{c.name}</td><td className="text-muted-foreground">{c.how}</td>
+              <td><Status value={c.status === "available" ? "available" : "coming later"} /></td>
+              <td className="text-xs text-muted-foreground">{n ? `${n} connected` : c.note ?? ""}</td>
+            </tr>);
+        })}</tbody></table>
+      </CardContent>
+    </Card>
+  );
+}
 
 function Agents() {
   const s = useSession();
@@ -31,6 +82,22 @@ function Agents() {
         {token && (
           <SecretOnce label="Registration token" value={token.token}>
             <p>Valid once, until {fmt(token.expires_at)}. On the agent host:</p>
+            <p className="font-medium">With Docker (recommended): save this as agent.toml next to where you run it</p>
+            <pre className="overflow-x-auto rounded bg-white p-2 text-xs">{`control_plane = "${API_URL}"
+name = "agent-1"
+state_dir = "/state"
+
+[[sources]]
+name = "CRM database"
+type = "postgres"            # postgres | mysql | s3 | files
+dsn = "\${CRM_DSN}"          # read-only user; the value stays on your server
+country = "IN"`}</pre>
+            <pre className="overflow-x-auto rounded bg-white p-2 text-xs">{`docker run -d --name sos-agent --restart unless-stopped --read-only \\
+  -e SOS_TOKEN=${token.token} -e CRM_DSN='postgresql+psycopg://reader:...@db-host/crm' \\
+  -v "$PWD/agent.toml:/config/agent.toml:ro" -v sos-agent-state:/state \\
+  securityos/agent:latest`}</pre>
+            <p className="text-xs">It registers on first start, then scans once a day. Outbound HTTPS only; no inbound ports. Until the signed image is published, build it from <code>agent/Dockerfile</code>.</p>
+            <p className="font-medium">Or with Python on the host</p>
             <pre className="overflow-x-auto rounded bg-white p-2 text-xs">{`python -m sos_agent register --config agent.toml --token ${token.token}
 python -m sos_agent scan --config agent.toml --dry-run   # see exactly what would be sent
 python -m sos_agent scan --config agent.toml`}</pre>
@@ -105,6 +172,7 @@ export default function Integrations() {
   return (
     <div className="space-y-6">
       <h1 className="text-2xl font-semibold">Integrations</h1>
+      <Catalogue />
       <Agents />
       {canAny(s, "owner", "dpo") && <Webhooks />}
     </div>

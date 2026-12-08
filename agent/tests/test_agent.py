@@ -117,7 +117,7 @@ def test_postgres_source():
         c.execute(f"create table customers (id serial, {COLS.replace(', ', ' text, ').replace('amount', 'amount int')})")
         c.cursor().executemany(f"insert into customers ({COLS}) values (%s, %s, %s, %s, %s, %s, %s, %s)", ROWS)
     payload = scan_source({"name": "CRM", "type": "postgres", "dsn": f"{PG}/agent_test", "country": "IN"})
-    assert payload["system"] == {"name": "CRM", "kind": "database", "country": "IN"}
+    assert payload["system"] == {"name": "CRM", "kind": "database", "country": "IN", "connector": "postgres"}
     assert_found(payload, "public.customers.")
     assert_no_canaries(payload)
 

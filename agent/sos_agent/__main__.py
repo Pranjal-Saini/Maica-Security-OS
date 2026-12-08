@@ -57,7 +57,7 @@ def scan_source(src: dict) -> dict:
         for code, n in sorted(counts.items()):
             if n / len(samples) >= MIN_RATIO:
                 findings.append({"location": safe_location, "category": code, "matches": n, "sampled": len(samples)})
-    system = {"name": src["name"], "kind": kind}
+    system = {"name": src["name"], "kind": kind, "connector": src["type"]}
     if src.get("country"):
         system["country"] = src["country"]
     return {"system": system, "findings": findings[:MAX_FINDINGS]}

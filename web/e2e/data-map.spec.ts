@@ -38,3 +38,13 @@ test("processors, the flow picture and the inventory", async ({ page }) => {
   await page.reload();
   await expect(page.getByTestId("category").filter({ hasText: `Salary ${tag}` }).getByLabel(`Retention days for Salary ${tag}`)).toHaveValue("400");
 });
+
+test("integrations show the catalogue, system health and the Docker command", async ({ page }) => {
+  await login(page, "owner@demo.test");
+  await page.getByRole("link", { name: "Integrations" }).click();
+  await expect(page.getByTestId("catalogue-item").filter({ hasText: "PostgreSQL" })).toContainText("available");
+  await expect(page.getByTestId("catalogue-item").filter({ hasText: "MongoDB" })).toContainText("coming later");
+  await page.getByRole("button", { name: "New registration token" }).click();
+  await expect(page.getByText(/docker run -d --name sos-agent/)).toBeVisible();
+  await expect(page.getByText(/state_dir = "\/state"/)).toBeVisible();
+});

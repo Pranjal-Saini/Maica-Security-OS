@@ -68,9 +68,9 @@ Every bullet on the wireframe's feature map ([Wireframe screens explained](wiref
 ## Integrations (V1)
 | Feature | Status | Where |
 | --- | --- | --- |
-| Connector catalogue and status | Planned, milestone 5 | Today: agent list and status |
+| Connector catalogue and status | Built | Integrations: every connected system with health (healthy, stale, manual) and the catalogue with what is available and what comes later ([D69](../plan/decision-log.md)) |
 | REST API, webhooks, SDK | Built | OpenAPI at `/docs`, signed webhooks, JS SDK. Android, iOS and Python SDKs deferred |
-| Docker scanner agent setup | Partial, milestone 5 | `agent/Dockerfile` exists; the screen shows Python commands only |
+| Docker scanner agent setup | Built | Integrations prints `docker run` and a starter `agent.toml` with each registration token; image built and run read-only, non-root. Publishing a signed image waits on production infra |
 | Real-time sync (P3) | Not built (P3) | CDC connectors |
 
 ## Settings & admin (V1)

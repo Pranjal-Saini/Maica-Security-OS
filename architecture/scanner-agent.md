@@ -40,9 +40,10 @@ This stands in for the mTLS client certificates in the threat model; see [Decisi
 ## The findings contract (schema allowlist)
 The ingest endpoint accepts exactly this shape. Anything else, including any extra field, gets 422.
 ```json
-{"system": {"name": "CRM database", "kind": "database", "country": "IN"},
+{"system": {"name": "CRM database", "kind": "database", "country": "IN", "connector": "postgres"},
  "findings": [{"location": "public.customers.pan", "category": "IN_PAN", "matches": 37, "sampled": 200}]}
 ```
+- `connector` (optional, one of postgres, mysql, s3, files) says which connector found the system, for the connector catalogue ([D69](../plan/decision-log.md)). Agents older than this field leave it out.
 - `category` must be one of the detector codes above; `matches ≤ sampled`; at most 5,000 findings per payload.
 - **Defence in depth:** a `location` containing 10 or more digits in a row, a PAN shape, or `@` is refused even though the agent already redacts.
 
@@ -53,7 +54,7 @@ The ingest endpoint accepts exactly this shape. Anything else, including any ext
 - The [data map](compliance-graph-schema.md#data-map-and-ropa) compares discovered categories with declared processing activities.
 
 ## Running it
-See [Dev setup](../build/dev-setup.md#scanner-agent). In production it ships as a Docker image (`agent/Dockerfile`): non-root (uid 10001), read-only filesystem, a state volume for the key, credentials passed as `${ENV}` references in the config, and a scan every 24 hours by default.
+See [Dev setup](../build/dev-setup.md#scanner-agent). In production it ships as a Docker image (`agent/Dockerfile`): non-root (uid 10001), read-only filesystem, a state volume for the key, credentials passed as `${ENV}` references in the config, and a scan every 24 hours by default. The Integrations screen prints the `docker run` command and a starter `agent.toml` next to each new registration token; the image was checked running read-only as uid 10001 against a mounted folder.
 
 ## Not yet
 PDFs and Office files (Apache Tika), images, audio and video (Phase 2), MongoDB and SharePoint connectors, pulling scan and erasure jobs from the control plane, random sampling, Cosign-signed images, and key storage in an OS keyring or Vault.
