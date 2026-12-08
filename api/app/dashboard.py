@@ -15,7 +15,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import Response
 from pydantic import BaseModel, ConfigDict, Field
 
-from . import evidence, readiness
+from . import evidence, readiness, vendors
 from .auth import DPO, OWNER, ROLES, User, require
 from .datamap import build_data_map, ropa_csv, ropa_rows
 from .db import tenant_tx
@@ -67,10 +67,12 @@ def live_evidence(c) -> dict[str, tuple[str, str]]:
     else:
         ev["breach"] = ("partial", "no breach drill run yet")
 
-    procs = one("select count(*) as n, count(*) filter (where not contract_signed) as unsigned from processors")
+    procs = one("select count(*) as n, count(*) filter (where not contract_signed) as unsigned,"
+                " count(*) filter (where dpa_expires_on < current_date) as expired from processors")
     if procs["n"]:
         ev["processors"] = (("partial", f"{procs['unsigned']} processors have no contract recorded") if procs["unsigned"]
-                            else ("yes", "every processor has a contract recorded"))
+                            else ("partial", f"{procs['expired']} processor contracts have expired") if procs["expired"]
+                            else ("yes", "every processor has a current contract recorded"))
 
     unknown = one("select (select count(*) from systems where country is null)"
                   " + (select count(*) from processors where country is null) as n")["n"]
@@ -146,8 +148,8 @@ def _json(obj) -> bytes:
 
 @router.get("/evidence-pack")
 def evidence_pack(user: User = Depends(require(OWNER, DPO, "auditor"))):
-    """One zip for an auditor or the Board: readiness, data map, RoPA, notices, consent totals, rights
-    and breach registers (no requester identities), the evidence locker's files, and the audit log. manifest.json lists a SHA-256
+    """One zip for an auditor or the Board: readiness, data map, RoPA, notices, consent totals, rights,
+    vendor and breach registers (no requester identities), the evidence locker's files, and the audit log. manifest.json lists a SHA-256
     for every file plus the audit chain head, so later tampering with the pack is detectable."""
     from .main import verify_chain  # main imports this module
 
@@ -171,6 +173,7 @@ def evidence_pack(user: User = Depends(require(OWNER, DPO, "auditor"))):
                 " (select distinct on (principal_hash, purpose_id) purpose_id, granted from consents"
                 "  order by principal_hash, purpose_id, id desc) s on s.purpose_id = p.id"
                 " where p.legal_basis = 'consent' group by p.name order by p.name").fetchall()),
+            "vendors.json": _json(vendors.build_vendors(c)),
             "breaches.json": _json(c.execute(
                 "select id, title, severity, status, is_drill, aware_at, aware_at + interval '72 hours' as board_due_at,"
                 " board_intimated_at, people_notified_at, board_reported_at, closed_at, affected_count, checklist"

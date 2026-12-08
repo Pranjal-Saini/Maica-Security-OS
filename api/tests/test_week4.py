@@ -141,7 +141,7 @@ def test_evidence_pack_is_complete_and_tamper_evident(client, tenant):
     assert r.status_code == 200 and r.headers["content-type"] == "application/zip"
     z = zipfile.ZipFile(io.BytesIO(r.content))
     manifest = json.loads(z.read("manifest.json"))
-    assert set(manifest["files"]) == {"readiness.json", "data-map.json", "ropa.csv", "notices.json",
+    assert set(manifest["files"]) == {"readiness.json", "data-map.json", "ropa.csv", "notices.json", "vendors.json",
                                       "consent-summary.json", "breaches.json", "rights-requests.csv", "audit-log.jsonl"}
     for name, digest in manifest["files"].items():
         assert hashlib.sha256(z.read(name)).hexdigest() == digest, name

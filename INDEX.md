@@ -40,6 +40,7 @@ Entry point to the vault. Agent rules and the condensed brief are in [CLAUDE.md]
 - [Build log: Week 4 breach, dashboard and launch prep](build/2026-12-06-week4-breach-dashboard.md): breach register, dashboard, evidence pack, scans, restore drill; verification and gaps.
 - [Build log: after V1, 7 Dec 2026](build/2026-12-07-after-v1.md): pilot path in the dashboard and the hardening items from the to-do list.
 - [Build log: wireframe feature gaps, 8 Dec 2026](build/2026-12-08-wireframe-gaps.md): closing the gaps between the wireframe's feature cards and V1.
+- [Build log: later-phase cards, 8 Dec 2026](build/2026-12-08-later-phases.md): the Phase 2 and 3 cards, starting with the vendor hub.
 - [Dev setup](build/dev-setup.md): run the stack, the agent, tests and tokens locally.
 
 ## Runbooks

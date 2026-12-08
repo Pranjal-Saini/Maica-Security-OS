@@ -84,10 +84,10 @@ Every bullet on the wireframe's feature map ([Wireframe screens explained](wiref
 ## Later phases (not in V1)
 | Card | Phase | Status |
 | --- | --- | --- |
-| Masking & encryption | P2 | Not built; deferred in [CLAUDE.md](../CLAUDE.md) |
+| Masking & encryption | P2 | Not built: needs a decision because the agent is read-only ([open question 20](../plan/open-questions.md)) |
 | Breach: security alerts from tools | P2 | Not built |
 | Policies & notices | P2 | Notice builder and multilingual notices are built (V1); policy library and staff acknowledgement are not |
-| Vendors & due diligence | P3 | Processor register with country and contract exists (data map); risk tiers, questionnaires, DPA renewals and partner portal are not built |
+| Vendors & due diligence | P3 | Built, milestone 7: vendor register, security questionnaire, explainable risk tiers, DPA renewal reminders ([D71](../plan/decision-log.md)). DPA templates (legal review) and a vendor self-service portal are not built |
 
 ## Built into every module
 | Feature | Status |
