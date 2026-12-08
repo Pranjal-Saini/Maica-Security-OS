@@ -28,10 +28,15 @@ def test_rotation_moves_every_field_to_the_new_key(client, tenant, allow_private
     req, requester, code = submit(client, s)
     client.post(f"/public/{s['site']}/requests/{req['case_id']}/verify", json={"code": code})
     rotated = client.post(f"/sites/{s['site']}/rotate-secret", json={"overlap_hours": 24}, headers=s["h"]).json()
+    owner = token(tenant, "owner")
+    assert client.put("/settings", json={"slack_url": "http://127.0.0.1:9/slack-hook"}, headers=owner).status_code == 200
+    doc = client.post("/evidence", params={"title": "DPA", "filename": "dpa.pdf"}, content=b"%PDF signed",
+                      headers=owner).json()
     assert consent(client, s, who, granted=False).status_code == 200  # leaves a webhook pending in the outbox
 
     counts = rekey.rekey(TEST_DSN, old, new)
     assert counts["consents"] >= 2 and counts["cases"] >= 1 and counts["sites"] >= 1 and counts["outbox"] >= 1
+    assert counts["org_settings"] >= 1 and counts["evidence_files"] >= 1
     use_key(monkeypatch, new_b64)
     try:
         case = client.get(f"/cases/{req['case_id']}", headers=s["h"]).json()
@@ -42,6 +47,9 @@ def test_rotation_moves_every_field_to_the_new_key(client, tenant, allow_private
         assert consent(client, s, signed(s["secret"], "customer-7"), granted=False).status_code == 200  # previous one
         _, calls = drain()                                             # queued payloads and webhook secrets decrypt
         assert calls and all("t=" in c.headers["x-sos-signature"] for c in calls)
+        assert client.get(f"/evidence/{doc['id']}/download", headers=owner).content == b"%PDF signed"
+        client.post("/breaches", json={"title": "After rotation", "is_drill": True}, headers=owner)   # reads the Slack URL
+        assert any(str(c.url) == "http://127.0.0.1:9/slack-hook" for c in drain()[1])
 
         with psycopg.connect(TEST_DSN) as c:
             blob = c.execute("select requester_enc from cases where id = %s", (req["case_id"],)).fetchone()[0]

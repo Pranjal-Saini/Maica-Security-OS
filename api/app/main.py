@@ -13,7 +13,7 @@ from psycopg import sql
 from psycopg.types.json import Jsonb
 from pydantic import BaseModel, ConfigDict
 
-from . import agents, breach, consent, dashboard, datamap, notices, readiness, rights, settings
+from . import agents, breach, consent, dashboard, datamap, evidence, notices, readiness, rights, settings
 from .auth import ANALYST, AUDITOR, DPO, OWNER, ROLES, SYSTEM_OWNER, User, current_user, require
 from .db import pool, tenant_tx
 
@@ -145,7 +145,7 @@ for _slug, _table, _model in [
     ("processing-activities", "processing_activities", ProcessingActivity),
 ]:
     app.include_router(graph_router(_slug, _table, _model))
-for _r in (agents, datamap, notices, consent, rights, breach, dashboard, settings):
+for _r in (agents, datamap, notices, consent, rights, breach, dashboard, settings, evidence):
     app.include_router(_r.router)
 
 # Auth is bearer tokens, never cookies, so open CORS adds no ambient-credential risk; it lets the
@@ -193,10 +193,13 @@ def latest_assessment(user: User = Depends(require(*GOVERN))):
 # ---- Audit log -------------------------------------------------------------------------
 
 @app.get("/audit", tags=["audit"])
-def audit_entries(limit: int = 100, user: User = Depends(require(*GOVERN))):
+def audit_entries(limit: int = 100, before: int | None = None, table: str | None = None,
+                  user: User = Depends(require(*GOVERN))):
+    """Newest first. Page with  before=<smallest id seen>;  table=cases  narrows to one table."""
     with tenant_tx(user) as c:
-        rows = c.execute("select id, at, entry from audit_log order by id desc limit %s",
-                         (min(max(limit, 1), 1000),)).fetchall()
+        rows = c.execute("select id, at, entry from audit_log where (%s::bigint is null or id < %s)"
+                         " and (%s::text is null or entry::jsonb->>'table' = %s) order by id desc limit %s",
+                         (before, before, table, table, min(max(limit, 1), 1000))).fetchall()
     return [{"id": r["id"], "at": r["at"], **json.loads(r["entry"])} for r in rows]
 
 

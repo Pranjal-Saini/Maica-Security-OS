@@ -27,6 +27,7 @@ const NAV = [
   ["/requests", "Rights requests"],
   ["/breaches", "Breaches"],
   ["/notices", "Notice & consent"],
+  ["/reports", "Audit & reports"],
   ["/integrations", "Integrations"],
   ["/settings", "Settings"],
 ] as const;

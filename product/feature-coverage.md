@@ -60,10 +60,10 @@ Every bullet on the wireframe's feature map ([Wireframe screens explained](wiref
 ## Audit & reports (V1)
 | Feature | Status | Where |
 | --- | --- | --- |
-| One-click DPDP / GDPR reports | Built | Evidence pack (zip with manifest and hashes) |
+| One-click DPDP / GDPR reports | Built | Audit & reports screen: evidence pack (zip with manifest and hashes) and RoPA |
 | Records of processing (RoPA) | Built | CSV export, audited |
-| Evidence locker | Planned, milestone 4 | |
-| Tamper-proof activity log | Partial, milestone 4 | Hash-chained log and `/audit/verify` exist; no screen yet |
+| Evidence locker | Built | Audit & reports: upload, tie to a duty, download, delete (Owner); files are in the evidence pack ([D68](../plan/decision-log.md)) |
+| Tamper-proof activity log | Built | Audit & reports: filter by table, page back, verify the chain |
 
 ## Integrations (V1)
 | Feature | Status | Where |

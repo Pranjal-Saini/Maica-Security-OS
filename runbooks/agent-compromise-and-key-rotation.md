@@ -36,7 +36,7 @@ Do it when the key may have leaked, when someone who held it leaves, or yearly.
 1. Take a backup and run the [restore drill](backup-and-restore.md). Keep the old key until step 6.
 2. Generate the new key: `python -c "import os,base64;print(base64.b64encode(os.urandom(32)).decode())"`. Store it where the old one lives (KMS or Secrets Manager in production).
 3. Stop the API and the outbox worker; they cache the old key.
-4. `SOS_MASTER_KEY=<old> SOS_NEW_MASTER_KEY=<new> python -m app.cli rotate-master-key` as the owner role. Keys go in the environment, never on the command line. It re-encrypts every encrypted field and recomputes every keyed lookup hash in one transaction. A wrong old key changes nothing.
+4. `SOS_MASTER_KEY=<old> SOS_NEW_MASTER_KEY=<new> python -m app.cli rotate-master-key` as the owner role. Keys go in the environment, never on the command line. It re-encrypts every encrypted field (consents, rights requests, site and webhook secrets, the outbox, Slack and Teams URLs, evidence files) and recomputes every keyed lookup hash in one transaction. A wrong old key changes nothing.
 5. Start the API and worker with `SOS_MASTER_KEY=<new>`. Check `GET /audit/verify`, open a rights request, and look up a consent.
 6. Destroy the old key, and any backup taken under it that you don't need.
 

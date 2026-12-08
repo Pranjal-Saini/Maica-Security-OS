@@ -35,6 +35,7 @@ The data model as built (source of truth: `api/migrations/`, 001 for Week 1, 002
 | `reminders` | Deadline reminders sent | Unique per (kind, subject) so each goes once; written only by the worker; audited |
 | `org_settings` | One row per tenant: legal name, DPO and grievance officer, regulations in scope, alert channels, digest switch | Slack and Teams URLs encrypted and never returned (migration 010) |
 | `api_keys` | Keys for machine access to the REST API | SHA-256 hash only; one role, never Owner; `revoked_at`; `last_used_at` written at most hourly; checked by the security-definer `api_key_auth()` (migration 010) |
+| `evidence_files` | Evidence locker: contracts, policies, training records, optionally tied to a duty | Encrypted content (base64 then AES-GCM), SHA-256, 10 MiB cap; no updates, Owner deletes; in the evidence pack (migration 012) |
 | `audit_log` | Hash-chained record of every write, plus events like exports | Append-only; written only by the trigger and `log_event()` |
 
 Not built yet: breach records and `evidence` (Week 4).
@@ -92,6 +93,9 @@ With no tenant set, `sos_app` sees nothing (tested).
 | Read breaches and the dashboard | yes | yes | yes | yes | yes |
 | Assign duty owners | yes | yes | no | no | no |
 | Evidence pack | yes | yes | no | no | yes |
+| Upload evidence | yes | yes | no | no | no |
+| Read and download evidence, read the activity log | yes | yes | no | no | yes |
+| Delete evidence | yes | no | no | no | no |
 | Read settings (officers, regulations) | yes | yes | yes | yes | yes |
 | Change settings and alert channels | yes | no | no | no | no |
 | Create or revoke API keys | yes | no | no | no | no (list: yes) |

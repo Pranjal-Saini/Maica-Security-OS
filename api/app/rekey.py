@@ -23,7 +23,10 @@ FIELDS = {
     "sites": (["secret_enc", "previous_secret_enc"], {}),
     "webhooks": (["secret_enc"], {}),
     "outbox": (["payload_enc"], {}),
+    "org_settings": (["slack_url_enc", "teams_url_enc"], {}),
+    "evidence_files": (["content_enc"], {}),
 }
+KEY = {"org_settings": "tenant_id"}  # row key where it isn't "id"
 
 
 def rekey(dsn: str, old: bytes, new: bytes) -> dict[str, int]:
@@ -33,7 +36,8 @@ def rekey(dsn: str, old: bytes, new: bytes) -> dict[str, int]:
         c.execute("select set_config('app.actor', 'cli:rotate-master-key', true)")
         c.execute("alter table consents disable trigger consents_append_only")  # transactional; re-enabled below
         for table, (enc_cols, hash_cols) in FIELDS.items():
-            cols = sql.SQL(", ").join(map(sql.Identifier, ["id", "tenant_id", *enc_cols]))
+            key = KEY.get(table, "id")
+            cols = sql.SQL(", ").join(map(sql.Identifier, dict.fromkeys([key, "tenant_id", *enc_cols])))
             rows = c.execute(sql.SQL("select {} from {} for update").format(cols, sql.Identifier(table))).fetchall()
             for r in rows:
                 t = str(r["tenant_id"])
@@ -42,8 +46,8 @@ def rekey(dsn: str, old: bytes, new: bytes) -> dict[str, int]:
                 values |= {h: crypto.lookup_hash(t, plain[src], new) for h, src in hash_cols.items()}
                 if values:
                     sets = sql.SQL(", ").join(sql.SQL("{} = %s").format(sql.Identifier(k)) for k in values)
-                    c.execute(sql.SQL("update {} set {} where id = %s").format(sql.Identifier(table), sets),
-                              [*values.values(), r["id"]])
+                    c.execute(sql.SQL("update {} set {} where {} = %s").format(sql.Identifier(table), sets, sql.Identifier(key)),
+                              [*values.values(), r[key]])
             counts[table] = len(rows)
         c.execute("alter table consents enable trigger consents_append_only")
         for t in c.execute("select id from tenants").fetchall():  # evidence in each tenant's audit chain

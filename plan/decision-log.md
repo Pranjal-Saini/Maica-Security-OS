@@ -27,6 +27,7 @@ Build decisions with their reasons, newest first. **Provisional** marked calls t
 | D65 | Users, roles and SSO stay in Keycloak; the Settings screen shows the role matrix and links Owners to the Keycloak console | Plug in, don't replace: Keycloak already brokers Google, Entra ID and SAML; a second user store would drift |  Done |
 | D66 | The weekly digest is a scheduled command (`python -m app.digest`) that runs as `sos_app`, one tenant at a time under RLS, with `digest_tenants()` (security definer) listing who wants one; once per ISO week through `reminders` | Its numbers must match the dashboard, which reads tables the worker role can't. Widening the worker (D57) would undo its least privilege |  Done |
 | D67 | Slack and Teams alerts go through the outbox as kind `chat`; the URL travels inside the encrypted payload, and delivery errors name the failure type, never the URL | Incoming-webhook URLs are bearer secrets; `last_error` is stored in plain text |  Done |
+| D68 | Evidence files live in Postgres for now, encrypted like any field (base64 then AES-GCM), 10 MiB cap, uploaded as the raw request body and always downloaded as `application/octet-stream` attachments. Move to S3 with KMS during production infra | No new dependency (no multipart, no S3 in dev); the rotation tool covers them; octet-stream stops an uploaded HTML file running on the API origin |  Done |
 
 ## 6 Dec 2026 (Week 4)
 | # | Decision | Why | Status |

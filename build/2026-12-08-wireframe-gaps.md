@@ -64,4 +64,21 @@ Cards: *Compliance overview* (weekly digest) and *Built into every module* (emai
 - Mutation checks: dropping the tenant filter in `enqueue_chat()`, and re-raising the raw delivery error, each fail a test.
 - The breach reminder test now counts the new "Breach reported" emails separately.
 
+## 4. Audit & reports
+Card: *Audit & reports*. New screen `/reports` and migration 012.
+- **Reports:** the evidence pack and the RoPA, one click each.
+- **Evidence locker** ([D68](../plan/decision-log.md)): upload a file with a title and the duty it proves.
+  - Encrypted at rest, SHA-256 recorded, 10 MiB cap.
+  - Owner and DPO upload; Owner, DPO and Auditor download (each download is logged); only the Owner deletes, and the deletion is audited.
+  - Downloads are always opaque attachments.
+  - The evidence pack now includes every file, hashed in its manifest.
+  - The audit entry for an upload holds a fingerprint of the content, not the content (D61).
+- **Activity log:** newest first, filter by table, "load older" paging (`GET /audit?before=&table=`), and a *Verify chain* button.
+- **Fixed on the way:** the master key rotation tool didn't cover the Slack and Teams URLs added in milestone 2. It now covers `org_settings` (keyed by `tenant_id`) and `evidence_files`, and the rotation test proves both still work under the new key.
+
+**Verified:**
+- API 76 of 76 pass (3 new, 1 extended): upload limits and roles, encryption at rest, download headers, cross-tenant 404, Owner-only delete, files and hashes in the pack, audit paging and filters, rotation of settings and evidence.
+- Mutation check: leaving `org_settings` out of the rotation fails the rotation test.
+- Playwright 6 of 6 pass (1 new: upload evidence, verify the chain, filter the log).
+
 Related: [Feature coverage](../product/feature-coverage.md), [Build log: after V1](2026-12-07-after-v1.md), [Wireframe screens explained](../product/wireframe-screens.md), [Compliance graph schema](../architecture/compliance-graph-schema.md)

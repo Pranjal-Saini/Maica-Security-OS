@@ -15,7 +15,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import Response
 from pydantic import BaseModel, ConfigDict, Field
 
-from . import readiness
+from . import evidence, readiness
 from .auth import DPO, OWNER, ROLES, User, require
 from .datamap import build_data_map, ropa_csv, ropa_rows
 from .db import tenant_tx
@@ -147,7 +147,7 @@ def _json(obj) -> bytes:
 @router.get("/evidence-pack")
 def evidence_pack(user: User = Depends(require(OWNER, DPO, "auditor"))):
     """One zip for an auditor or the Board: readiness, data map, RoPA, notices, consent totals, rights
-    and breach registers (no requester identities), and the audit log. manifest.json lists a SHA-256
+    and breach registers (no requester identities), the evidence locker's files, and the audit log. manifest.json lists a SHA-256
     for every file plus the audit chain head, so later tampering with the pack is detectable."""
     from .main import verify_chain  # main imports this module
 
@@ -186,6 +186,8 @@ def evidence_pack(user: User = Depends(require(OWNER, DPO, "auditor"))):
             json.dumps({"id": a["id"], "at": a["at"], "entry": a["entry"], "prev_hash": bytes(a["prev_hash"]).hex()
                         if a["prev_hash"] else None, "hash": bytes(a["hash"]).hex()}, default=str).encode() + b"\n"
             for a in audit)
+        for e in c.execute("select id, filename, content_enc from evidence_files order by created_at").fetchall():
+            files[f"evidence/{e['id']}-{evidence.safe_name(e['filename'])}"] = evidence.read_file(c, user.tenant_id, e)
         chain = verify_chain(audit)
         tenant = c.execute("select id, name from tenants").fetchone()
         c.execute("select log_event('EXPORT', %s::jsonb)", (json.dumps({"report": "evidence_pack", "files": len(files)}),))
