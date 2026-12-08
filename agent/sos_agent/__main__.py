@@ -2,6 +2,9 @@
 
   python -m sos_agent register --config agent.toml --token <one-time token>
   python -m sos_agent scan --config agent.toml [--dry-run] [--every SECONDS]
+  python -m sos_agent jobs --config agent.toml      # answer pending rights-request searches once
+
+With --every the agent also checks for rights-request searches every minute between scans.
 
 --dry-run prints exactly what would be sent, so a client's security team can inspect it.
 """
@@ -22,6 +25,7 @@ from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
 from .connectors import CONNECTORS
 from .detect import detect, redact
+from .find import run_job
 
 MIN_RATIO = 0.05  # report a category when at least 5% of sampled values contain it
 MAX_FINDINGS = 5000  # the ingest contract's limit per system
@@ -89,7 +93,10 @@ def sign(private_key_b64: str, method: str, path: str, ts: str, body: bytes) -> 
 
 
 def send(cfg, state, payload, http=httpx) -> dict:
-    path = "/agent/v1/findings"
+    return signed_post(cfg, state, "/agent/v1/findings", payload, http)
+
+
+def signed_post(cfg, state, path, payload, http=httpx):
     body = json.dumps(payload).encode()
     ts = str(int(time.time()))
     r = http.post(cfg["control_plane"] + path, content=body, timeout=60, headers={
@@ -99,16 +106,28 @@ def send(cfg, state, payload, http=httpx) -> dict:
     return r.json()
 
 
+def load_state(cfg, http=httpx) -> dict:
+    p = _state_path(cfg)
+    if p.exists():
+        return json.loads(p.read_text())
+    if os.environ.get("SOS_TOKEN"):
+        return register(cfg, os.environ["SOS_TOKEN"], http)
+    raise SystemExit("not registered: run `register --token ...` or set SOS_TOKEN")
+
+
+def run_jobs(cfg, http=httpx) -> int:
+    """Claim pending rights-request searches, answer each with counts per location."""
+    state = load_state(cfg, http)
+    jobs = signed_post(cfg, state, "/agent/v1/jobs/claim", {}, http)
+    for job in jobs:
+        result = run_job(cfg, job)
+        signed_post(cfg, state, f"/agent/v1/jobs/{job['id']}/result", result, http)
+        print(f"job {job['id']}: {len(result['matches'])} locations checked")  # never the email
+    return len(jobs)
+
+
 def scan_all(cfg, dry_run=False, http=httpx):
-    state = None
-    if not dry_run:
-        p = _state_path(cfg)
-        if p.exists():
-            state = json.loads(p.read_text())
-        elif os.environ.get("SOS_TOKEN"):
-            state = register(cfg, os.environ["SOS_TOKEN"], http)
-        else:
-            raise SystemExit("not registered: run `register --token ...` or set SOS_TOKEN")
+    state = None if dry_run else load_state(cfg, http)
     for src in cfg.get("sources", []):
         try:
             payload = scan_source(src)
@@ -131,16 +150,28 @@ def main(argv=None):
     s.add_argument("--config", required=True)
     s.add_argument("--dry-run", action="store_true")
     s.add_argument("--every", type=int, help="repeat every N seconds")
+    sub.add_parser("jobs").add_argument("--config", required=True)
     a = p.parse_args(argv)
     cfg = load_config(a.config)
     if a.cmd == "register":
         print("registered as", register(cfg, a.token)["agent_id"])
         return
+    if a.cmd == "jobs":
+        print("jobs answered:", run_jobs(cfg))
+        return
+    next_scan = 0.0
     while True:
-        scan_all(cfg, a.dry_run)
+        if time.monotonic() >= next_scan:
+            scan_all(cfg, a.dry_run)
+            next_scan = time.monotonic() + (a.every or 0)
         if not a.every:
             break
-        time.sleep(a.every)
+        if not a.dry_run:
+            try:
+                run_jobs(cfg)
+            except Exception as e:  # noqa: BLE001  a control-plane hiccup must not stop scanning
+                print(f"jobs failed: {type(e).__name__}", file=sys.stderr)
+        time.sleep(min(60, a.every))
 
 
 if __name__ == "__main__":

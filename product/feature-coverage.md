@@ -46,7 +46,7 @@ Every bullet on the wireframe's feature map ([Wireframe screens explained](wiref
 | --- | --- | --- |
 | Access, correction, erasure, nomination | Built | Hosted portal and API |
 | SLA timers and identity check | Built | Email code verification; 30-day clock ([D32](../plan/decision-log.md)) |
-| Auto-find a person's data | Partial, milestone 6 | Today: one task per system that holds the categories; the agent search is planned |
+| Auto-find a person's data | Built, milestone 6 | The agent searches every location holding email addresses and the case shows where the person was found, with counts ([D70](../plan/decision-log.md)); match by phone or other ids comes later |
 | Grievance redressal log | Built | `grievance` request kind with the same queue and timer |
 
 ## Breach & incidents (wireframe P2; register moved to V1)

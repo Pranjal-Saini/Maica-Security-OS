@@ -14,7 +14,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, ConfigDict, Field
 
-from . import crypto, outbox, reminders
+from . import crypto, find, outbox, reminders
 from .auth import ANALYST, AUDITOR, DPO, OWNER, SYSTEM_OWNER, User, require
 from .db import tenant_tx
 from .public import rate_limit, site_ctx
@@ -102,6 +102,7 @@ def _open_case(c, tenant_id: str, case: dict):
             " or exists (select 1 from processing_activities pa where pa.system_id = s.id) order by name").fetchall()
         for s in systems:
             c.execute("insert into case_tasks (case_id, system_id) values (%s, %s)", (case["id"], s["id"]))
+        find.enqueue_jobs(c, tenant_id, case["id"], crypto.decrypt(tenant_id, case["requester_enc"]))
     due = c.execute("select due_at from cases where id = %s", (case["id"],)).fetchone()["due_at"]
     outbox.enqueue_chat(c, tenant_id, f"New {case['kind']} request verified, due {due:%d %b %Y}.\n"  # no identity
                                       f"Open it: {reminders.WEB_URL}/requests/view/?id={case['id']}")
@@ -171,7 +172,7 @@ def get_case(case_id: UUID, user: User = Depends(require(*STAFF, AUDITOR))):
         case = c.execute(CASE_SQL + " where id = %s", (case_id,)).fetchone()  # nosemgrep: python.sqlalchemy.security.sqlalchemy-execute-raw-query.sqlalchemy-execute-raw-query
         if not case:
             raise HTTPException(404, "not found")
-        return _view(user, case, _tasks(c, case_id))
+        return {**_view(user, case, _tasks(c, case_id)), "find": find.case_find(c, case_id)}
 
 
 class TaskIn(BaseModel):

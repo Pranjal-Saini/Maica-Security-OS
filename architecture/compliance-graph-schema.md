@@ -36,6 +36,8 @@ The data model as built (source of truth: `api/migrations/`, 001 for Week 1, 002
 | `org_settings` | One row per tenant: legal name, DPO and grievance officer, regulations in scope, alert channels, digest switch | Slack and Teams URLs encrypted and never returned (migration 010) |
 | `api_keys` | Keys for machine access to the REST API | SHA-256 hash only; one role, never Owner; `revoked_at`; `last_used_at` written at most hourly; checked by the security-definer `api_key_auth()` (migration 010) |
 | `evidence_files` | Evidence locker: contracts, policies, training records, optionally tied to a duty | Encrypted content (base64 then AES-GCM), SHA-256, 10 MiB cap; no updates, Owner deletes; in the evidence pack (migration 012) |
+| `find_jobs` | Auto-find requests from a case to one agent | Encrypted email, set only while pending or claimed (check constraint) and wiped after; asked `locations`; 7-day expiry (migration 014) |
+| `case_matches` | Where a person was found | case × system × location × count, from a find job; no values (migration 014) |
 | `audit_log` | Hash-chained record of every write, plus events like exports | Append-only; written only by the trigger and `log_event()` |
 
 Not built yet: breach records and `evidence` (Week 4).

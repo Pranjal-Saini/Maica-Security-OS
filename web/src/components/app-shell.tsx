@@ -111,12 +111,12 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
       <div className="min-h-screen">
         <header className="border-b">
           <div className="mx-auto flex max-w-6xl items-center gap-6 px-6 py-3">
-            <span className="font-semibold">Security OS</span>
-            <nav className="flex gap-4 text-sm">
+            <span className="whitespace-nowrap font-semibold">Security OS</span>
+            <nav className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
               {NAV.map(([href, label]) => (
                 <Link key={href} href={href} prefetch={false}
                       className={pathname === href || (href !== "/" && pathname.startsWith(href))
-                        ? "font-medium text-foreground" : "text-muted-foreground hover:text-foreground"}>
+                        ? "whitespace-nowrap font-medium text-foreground" : "whitespace-nowrap text-muted-foreground hover:text-foreground"}>
                   {label}
                 </Link>
               ))}

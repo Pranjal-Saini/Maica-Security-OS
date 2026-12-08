@@ -67,6 +67,8 @@ type = "s3"
 bucket = "acme-exports"
 region = "ap-south-1"                      # AWS credentials from the host's normal AWS config
 ```
+Find jobs for verified rights requests run on their own when the agent runs with `scan --every`; to run pending ones once: `uv run python -m sos_agent jobs --config agent.toml`.
+
 Agent tests: `cd agent && uv run pytest -q -rs`. They use the compose Postgres and an opt-in MySQL: `docker compose --profile agent-test up -d mysql`.
 
 Docker: `docker build -t securityos/agent:dev agent/`; usage is in the comment at the top of `agent/Dockerfile`.

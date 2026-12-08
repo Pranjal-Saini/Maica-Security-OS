@@ -53,10 +53,13 @@ The ingest endpoint accepts exactly this shape. Anything else, including any ext
 - A scan is the **full picture** for that system: findings no longer present are deleted, changed counts are updated, and unchanged rows are not touched. So the audit log records only real changes, such as "Aadhaar appeared in `hr.employees.notes` on 6 Dec".
 - The [data map](compliance-graph-schema.md#data-map-and-ropa) compares discovered categories with declared processing activities.
 
+## Find jobs (auto-find a person)
+After a rights request is verified, the agent pulls jobs with `POST /agent/v1/jobs/claim` (signed, like scans), counts rows or files where the email appears (exact, lowercased) in the locations the job names, and posts `{matches: [{source, location, count}], error}` to `/agent/v1/jobs/{id}/result`. Table and column names are checked against the live schema before any query; file paths must stay under the source root. Errors carry the exception type only. A long-running agent (`scan --every`) polls for jobs at least every minute; `python -m sos_agent jobs --config agent.toml` runs pending jobs once. See [D70](../plan/decision-log.md).
+
 ## Running it
 See [Dev setup](../build/dev-setup.md#scanner-agent). In production it ships as a Docker image (`agent/Dockerfile`): non-root (uid 10001), read-only filesystem, a state volume for the key, credentials passed as `${ENV}` references in the config, and a scan every 24 hours by default. The Integrations screen prints the `docker run` command and a starter `agent.toml` next to each new registration token; the image was checked running read-only as uid 10001 against a mounted folder.
 
 ## Not yet
-PDFs and Office files (Apache Tika), images, audio and video (Phase 2), MongoDB and SharePoint connectors, pulling scan and erasure jobs from the control plane, random sampling, Cosign-signed images, and key storage in an OS keyring or Vault.
+PDFs and Office files (Apache Tika), images, audio and video (Phase 2), MongoDB and SharePoint connectors, pulling scan and erasure jobs from the control plane (find jobs exist; matching by phone or other ids does not), random sampling, Cosign-signed images, and key storage in an OS keyring or Vault.
 
 Related: [Compliance graph schema](compliance-graph-schema.md), [PII detection at scale](../research/pii-detection-at-scale.md), [Open-source repos to study](../research/open-source-repos.md), [Build log: Week 2 data map](../build/2026-12-06-week2-data-map.md)

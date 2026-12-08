@@ -94,4 +94,19 @@ Card: *Integrations*. Migration 013.
 - **Canary check passed** with the changed payload: 13 findings, no planted value in the database dump or the API log.
 - Playwright 7 of 7 pass (1 new: catalogue statuses and the Docker command with a token).
 
+## 6. Auto-find a person's data
+Card: *Rights requests*. Migration 014.
+- **Find jobs** ([D70](../plan/decision-log.md)): verifying a request queues one job per agent whose findings include email addresses, naming the locations to search. Owners and DPOs can *Search again* from the case.
+- **The agent** pulls jobs over its signed channel, checks every table, column and path against what really exists, counts exact matches and sends back location and count only. The email is encrypted on the job and wiped when the result arrives or the job expires after 7 days.
+- **The case** shows "Where this person's data was found": system, location, count, or the agent's error type.
+- **Refused:** results from another agent, results for a job not claimed, locations the job didn't ask for, value-shaped locations.
+- **Nav:** the top bar now wraps instead of overflowing with 11 entries.
+
+**Verified:**
+- API 80 of 80 pass (3 new: the signed claim and result round trip with unasked locations refused and the identifier wiped, jobs stay in their tenant and *Search again* re-queues, a revoked agent gets no job).
+- Agent 12 of 12 pass (3 new: case-insensitive SQL count that ignores unknown locations, file search stays in its folder, a job result carries counts and never the email).
+- Mutation checks: dropping the asked-locations check, the agent filter on claim, or the path containment each fails a test.
+- End to end with the real agent: a verified request found "2 records" at `public.customers.email`, shown on the case page.
+- Playwright 7 of 7 pass. The agent's scan payload is unchanged, so the canary result from milestone 5 stands.
+
 Related: [Feature coverage](../product/feature-coverage.md), [Build log: after V1](2026-12-07-after-v1.md), [Wireframe screens explained](../product/wireframe-screens.md), [Compliance graph schema](../architecture/compliance-graph-schema.md)
