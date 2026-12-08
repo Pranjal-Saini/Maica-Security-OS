@@ -13,6 +13,7 @@ Entry point to the vault. Agent rules and the condensed brief are in [CLAUDE.md]
 - [Product vision](product/product-vision.md): what Security OS is, who buys it, how the idea evolved.
 - [Modules and phases](product/modules-and-phases.md): every module, its group and its phase.
 - [Wireframe screens explained](product/wireframe-screens.md): the 13 screens, Integrations and Settings detail.
+- [Feature coverage against the wireframe](product/feature-coverage.md): every feature-map bullet, what is built and where, and what is not and why.
 
 ## Architecture
 - [Architecture overview](architecture/architecture-overview.md): v0.2 summary and the five decisions to verify.
@@ -38,6 +39,7 @@ Entry point to the vault. Agent rules and the condensed brief are in [CLAUDE.md]
 - [Build log: Week 3 notices, consent and rights](build/2026-12-06-week3-consent-rights.md): notices, consent, webhooks, rights portal; verification and gaps.
 - [Build log: Week 4 breach, dashboard and launch prep](build/2026-12-06-week4-breach-dashboard.md): breach register, dashboard, evidence pack, scans, restore drill; verification and gaps.
 - [Build log: after V1, 7 Dec 2026](build/2026-12-07-after-v1.md): pilot path in the dashboard and the hardening items from the to-do list.
+- [Build log: wireframe feature gaps, 8 Dec 2026](build/2026-12-08-wireframe-gaps.md): closing the gaps between the wireframe's feature cards and V1.
 - [Dev setup](build/dev-setup.md): run the stack, the agent, tests and tokens locally.
 
 ## Runbooks

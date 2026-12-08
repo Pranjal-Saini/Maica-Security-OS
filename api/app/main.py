@@ -71,6 +71,7 @@ class DataCategory(Entity):
     name: str | None = None
     sensitivity: str | None = None
     children: bool | None = None
+    retention_days: int | None = None
 
 
 class Purpose(Entity):

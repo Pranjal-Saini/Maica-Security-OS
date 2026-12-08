@@ -4,12 +4,14 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Loading, Status, fmt, useApiData } from "@/components/ui-bits";
 import { canAny, useSession } from "@/lib/session";
-import { AddSystem, RecordProcessing, type Prefill } from "./declare";
+import { AddSystem, Processors, RecordProcessing, type Prefill } from "./declare";
+import { DataFlow } from "./flow";
 
 type System = {
   id: string; name: string; kind: string; country: string | null; connected: boolean; last_scan_at: string | null;
   discovered: { id: string; name: string; sensitivity: string; locations: number }[];
-  declared: { category_id: string; category: string; purpose: string; legal_basis: string; processor: string | null }[];
+  declared: { category_id: string; category: string; purpose: string; legal_basis: string; processor: string | null;
+              processor_country: string | null; contract_signed: boolean | null }[];
   risks: { type: string; detail: string }[];
 };
 
@@ -29,6 +31,7 @@ export default function DataMap() {
         )}
       </div>
       {systems.length === 0 && <p className="text-muted-foreground">No systems yet. Register a scanner agent on the Integrations page, or add systems by hand below.</p>}
+      <DataFlow systems={systems} />
       {systems.map((x) => (
         <Card key={x.id} data-testid="system">
           <CardHeader>
@@ -59,6 +62,7 @@ export default function DataMap() {
         <RecordProcessing key={systems.length} prefill={prefill} onDone={reload} />  {/* remount refetches its lists after a system is added */}
         <AddSystem onDone={reload} />
       </>}
+      <Processors key={`p${systems.length}`} write={write} onDone={reload} />
     </div>
   );
 }

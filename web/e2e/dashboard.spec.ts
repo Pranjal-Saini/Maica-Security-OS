@@ -1,12 +1,5 @@
-import { expect, test, type Page } from "@playwright/test";
-
-async function login(page: Page, user: string) {
-  await page.goto("/");
-  await page.locator("#username").fill(user);       // Keycloak login form
-  await page.locator("#password").fill("dev");
-  await page.locator("#kc-login").click();
-  await expect(page.getByTestId("score")).toBeVisible();
-}
+import { expect, test } from "@playwright/test";
+import { login } from "./helpers";
 
 test("owner signs in, sees readiness and runs a breach drill", async ({ page }) => {
   await login(page, "owner@demo.test");

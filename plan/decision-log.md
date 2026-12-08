@@ -22,6 +22,7 @@ Build decisions with their reasons, newest first. **Provisional** marked calls t
 | D60 | Browser e2e runs in CI (job `web-e2e`) with Postgres and Keycloak started by `docker compose`, not as service containers. The API starts on a fresh database with a throwaway master key | Service containers start before checkout, so Keycloak couldn't get its `start-dev --import-realm` command or the realm file; compose keeps CI and the dev stack identical | Done |
 | D61 | Audit entries replace every `*_enc` column with `sha256:<hex>` of its ciphertext (migration 008); the rest of the row is kept as before (D4). Older entries are unchanged | Resolves open question 17: entries still show that an encrypted field was set or changed, but hold nothing a leaked master key opens, and a rotation leaves nothing behind under the old key. Approved by Pranjal | Done |
 | D62 | The portal and banner ship in English first; notices stay multilingual | Pranjal's call (open question 13). The current build already does this, so nothing changes; more languages when a pilot asks | Done |
+| D63 | Retention is set per data category (migration 009) as the default; a processing activity's own `retention_days` overrides it, and the RoPA shows whichever applies | The wireframe asks for retention per category; keeping the per-activity value means no recorded retention changes | Done |
 
 ## 6 Dec 2026 (Week 4)
 | # | Decision | Why | Status |

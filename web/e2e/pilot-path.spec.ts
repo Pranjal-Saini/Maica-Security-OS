@@ -1,14 +1,11 @@
 import { expect, test } from "@playwright/test";
+import { login } from "./helpers";
 
 // The launch-gate steps a pilot does in the dashboard (runbooks/pilot-onboarding.md), without the API docs.
 test("owner completes the pilot setup steps in the UI", async ({ page }) => {
   page.on("dialog", (d) => d.accept(d.type() === "prompt" ? "24" : undefined));  // confirm() on publish; overlap hours
   const tag = Date.now();
-  await page.goto("/");
-  await page.locator("#username").fill("owner@demo.test");
-  await page.locator("#password").fill("dev");
-  await page.locator("#kc-login").click();
-  await expect(page.getByTestId("score")).toBeVisible();
+  await login(page, "owner@demo.test");
 
   // 1. Assessment: answer everything, save; on return the answers are pre-filled.
   await page.getByRole("link", { name: "Assessment", exact: true }).click();
@@ -30,10 +27,10 @@ test("owner completes the pilot setup steps in the UI", async ({ page }) => {
 
   // 3-4. A manual system and why its data is processed.
   await page.getByRole("link", { name: "Data map", exact: true }).click();
-  await page.getByLabel("Name").fill(`Payroll SaaS ${tag}`);
-  await page.getByLabel("Country (2 letters)").fill("IN");
+  await page.getByLabel("Name", { exact: true }).fill(`Payroll SaaS ${tag}`);
+  await page.locator("#syscountry").fill("IN");
   await page.getByRole("button", { name: "Add", exact: true }).click();
-  await expect(page.getByText(`Payroll SaaS ${tag}`).first()).toBeVisible();
+  await expect(page.getByTestId("system").filter({ hasText: `Payroll SaaS ${tag}` })).toBeVisible();
   await page.getByLabel("System").selectOption({ label: `Payroll SaaS ${tag}` });
   await page.getByLabel("Data category").selectOption("__new");
   await page.getByLabel("New category name").fill(`Salary ${tag}`);

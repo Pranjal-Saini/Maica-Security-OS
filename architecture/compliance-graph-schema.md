@@ -14,7 +14,7 @@ The data model as built (source of truth: `api/migrations/`, 001 for Week 1, 002
 | --- | --- | --- |
 | `tenants` | One row per client company | Created only by the operator CLI |
 | `systems` | Every place personal data sits | `kind`: database, saas, file_store, website, app, other. `country` is a 2-letter ISO code (for cross-border flags). `connected = false` means a manual inventory entry. Discovered systems carry `agent_id` + `source` (unique per tenant) and `last_scan_at` |
-| `data_categories` | Aadhaar, PAN, UPI ID, phone… | `sensitivity`: low, medium, high. `children` flag for DPDP s.9. Name unique per tenant. `code` links a category to a detector (e.g. `IN_PAN`) |
+| `data_categories` | Aadhaar, PAN, UPI ID, phone… | `sensitivity`: low, medium, high. `children` flag for DPDP s.9. Name unique per tenant. `code` links a category to a detector (e.g. `IN_PAN`). `retention_days` is the default retention for the category (migration 009) |
 | `purposes` | Why data is processed | `legal_basis`: consent, legitimate_use (DPDP) or a GDPR basis. Name unique per tenant |
 | `processors` | Vendors that handle data for the client | `contract_signed` for DPDP s.8(2) |
 | `processing_activities` | The edges: system × data category × purpose, optionally a processor | `retention_days`. This is the RoPA |

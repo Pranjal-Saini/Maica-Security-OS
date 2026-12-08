@@ -1,0 +1,107 @@
+---
+title: Feature coverage against the wireframe
+date: 2026-12-08
+tags: [security-os, product, wireframe, status]
+aliases: [Feature coverage, Wireframe coverage]
+---
+
+# Feature coverage against the wireframe
+
+Every bullet on the wireframe's feature map ([Wireframe screens explained](wireframe-screens.md)), what is built, and where. **Built** means working with tests; **Partial** says what is missing; **Not built** says why. Phase tags are the wireframe's: V1 is the launch, P2 is Jan–Feb 2027, P3 is Mar–Apr 2027 ([Modules and phases](modules-and-phases.md)).
+
+## Compliance overview (V1)
+| Feature | Status | Where |
+| --- | --- | --- |
+| DPDP + GDPR readiness score | Built | Overview screen; assessment plus live evidence per duty ([Breach, dashboard and evidence pack](../architecture/breach-and-dashboard.md)) |
+| Open risks and deadlines | Built | Overview: top risks, rights and breach deadlines |
+| Module health at a glance | Built | Overview: one row per duty with status and owner |
+| Weekly digest for leadership | Planned, milestone 3 | |
+
+## Data discovery & map (V1)
+| Feature | Status | Where |
+| --- | --- | --- |
+| Scanner agent for DBs, files, SaaS | Partial | Postgres, MySQL, files and S3 ([Scanner agent](../architecture/scanner-agent.md)). SaaS connectors wait for pilots to choose ([open question 11](../plan/open-questions.md)); SaaS systems can be added by hand |
+| Indian PII: Aadhaar, PAN, UPI, phone | Built | Plus GSTIN, email, card, person name; checksums for Aadhaar, PAN and GSTIN |
+| Systems → data flow map | Built | Data map: flow picture plus per-system cards ([build log](../build/2026-12-08-wireframe-gaps.md)) |
+| Cross-border transfer flags | Built | Systems and processors outside India, processors without a contract |
+
+## Data inventory & sensitivity (V1)
+| Feature | Status | Where |
+| --- | --- | --- |
+| Every finding with location and owner | Built | Inventory screen |
+| High / medium / low sensitivity | Built | Inventory screen, per category |
+| Children's data flag | Built | Inventory screen, per category (DPDP s.9) |
+| Retention period per category | Built | Inventory screen; a purpose's own retention overrides it ([D63](../plan/decision-log.md)) |
+
+## Consent management (V1)
+| Feature | Status | Where |
+| --- | --- | --- |
+| Consent ledger by purpose | Built | Append-only ledger; summary on the overview ([Consent and rights](../architecture/consent-and-rights.md)) |
+| Embeddable consent banner / SDK | Built | `sdk/` plain-JS banner, signed principals |
+| Withdrawals sync to systems | Built | Signed webhooks through the outbox |
+| Consent Manager ready | Not yet decided | See the note below |
+
+## Rights requests (DSR) (V1)
+| Feature | Status | Where |
+| --- | --- | --- |
+| Access, correction, erasure, nomination | Built | Hosted portal and API |
+| SLA timers and identity check | Built | Email code verification; 30-day clock ([D32](../plan/decision-log.md)) |
+| Auto-find a person's data | Partial, milestone 6 | Today: one task per system that holds the categories; the agent search is planned |
+| Grievance redressal log | Built | `grievance` request kind with the same queue and timer |
+
+## Breach & incidents (wireframe P2; register moved to V1)
+| Feature | Status | Where |
+| --- | --- | --- |
+| Security alerts from connected tools | Not built (P2) | Needs IdP, cloud and SIEM connectors, deferred |
+| Incident workflow and owners | Built | Breach register, checklist with who and when |
+| 72-hour Board report timer | Built | Countdown from `aware_at` |
+| Affected-person notices | Built | Drafted notices, drill-marked during drills |
+
+## Audit & reports (V1)
+| Feature | Status | Where |
+| --- | --- | --- |
+| One-click DPDP / GDPR reports | Built | Evidence pack (zip with manifest and hashes) |
+| Records of processing (RoPA) | Built | CSV export, audited |
+| Evidence locker | Planned, milestone 4 | |
+| Tamper-proof activity log | Partial, milestone 4 | Hash-chained log and `/audit/verify` exist; no screen yet |
+
+## Integrations (V1)
+| Feature | Status | Where |
+| --- | --- | --- |
+| Connector catalogue and status | Planned, milestone 5 | Today: agent list and status |
+| REST API, webhooks, SDK | Built | OpenAPI at `/docs`, signed webhooks, JS SDK. Android, iOS and Python SDKs deferred |
+| Docker scanner agent setup | Partial, milestone 5 | `agent/Dockerfile` exists; the screen shows Python commands only |
+| Real-time sync (P3) | Not built (P3) | CDC connectors |
+
+## Settings & admin (V1)
+| Feature | Status | Where |
+| --- | --- | --- |
+| Users, roles, SSO | Partial, milestone 2 | Keycloak holds users, roles and SSO; no screen yet |
+| Data Protection Officer details | Planned, milestone 2 | |
+| Regulations in scope | Planned, milestone 2 | |
+| Billing and API keys | Planned, milestone 2 | API keys; billing waits on pricing |
+
+## Later phases (not in V1)
+| Card | Phase | Status |
+| --- | --- | --- |
+| Masking & encryption | P2 | Not built; deferred in [CLAUDE.md](../CLAUDE.md) |
+| Breach: security alerts from tools | P2 | Not built |
+| Policies & notices | P2 | Notice builder and multilingual notices are built (V1); policy library and staff acknowledgement are not |
+| Vendors & due diligence | P3 | Processor register with country and contract exists (data map); risk tiers, questionnaires, DPA renewals and partner portal are not built |
+
+## Built into every module
+| Feature | Status |
+| --- | --- |
+| Role-based access | Built: five roles enforced in the API and the screens |
+| Multi-tenant, data in India | Built: Postgres RLS per tenant; hosting in AWS Mumbai is planned with production infra |
+| Raw PII stays in client environment | Built: the agent sends counts only; canary check |
+| Audit trail on every action | Built: hash-chained, append-only |
+| Email / Slack / Teams alerts | Partial, milestone 3: email only |
+| Tasks and owners | Built: duty owners, rights tasks per system, breach checklist |
+| DPDP + GDPR rulebook | Built: the duty map drives the assessment and evidence ([duty map](../architecture/dpdp-gdpr-duty-map.md)) |
+| Optional AI assistant | Not built: deferred (DPO assistant); LLM calls stay opt-in |
+
+## Consent Manager note
+Under DPDP s.6(7)–(9) (section numbers unverified, needs legal check) a Data Principal may give or withdraw consent through a registered Consent Manager. The Rules leave the technical interface to the Board, and no interface is published yet. "Ready" could mean accepting consent events from a Consent Manager into the ledger with `source = 'consent_manager'`. That needs the interface spec and legal review, so it is logged as [open question 18](../plan/open-questions.md) rather than built.
+
+Related: [Wireframe screens explained](wireframe-screens.md), [Modules and phases](modules-and-phases.md), [Build log: wireframe feature gaps](../build/2026-12-08-wireframe-gaps.md), [DPDP and GDPR duty map](../architecture/dpdp-gdpr-duty-map.md)

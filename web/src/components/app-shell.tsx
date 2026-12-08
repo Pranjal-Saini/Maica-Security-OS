@@ -23,6 +23,7 @@ const NAV = [
   ["/", "Overview"],
   ["/assessment", "Assessment"],
   ["/data-map", "Data map"],
+  ["/inventory", "Inventory"],
   ["/requests", "Rights requests"],
   ["/breaches", "Breaches"],
   ["/notices", "Notice & consent"],
