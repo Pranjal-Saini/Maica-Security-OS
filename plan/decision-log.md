@@ -23,6 +23,8 @@ Build decisions with their reasons, newest first. **Provisional** marked calls t
 | D61 | Audit entries replace every `*_enc` column with `sha256:<hex>` of its ciphertext (migration 008); the rest of the row is kept as before (D4). Older entries are unchanged | Resolves open question 17: entries still show that an encrypted field was set or changed, but hold nothing a leaked master key opens, and a rotation leaves nothing behind under the old key. Approved by Pranjal | Done |
 | D62 | The portal and banner ship in English first; notices stay multilingual | Pranjal's call (open question 13). The current build already does this, so nothing changes; more languages when a pilot asks | Done |
 | D63 | Retention is set per data category (migration 009) as the default; a processing activity's own `retention_days` overrides it, and the RoPA shows whichever applies | The wireframe asks for retention per category; keeping the per-activity value means no recorded retention changes | Done |
+| D64 | API keys (`sos_…`) for machine access: shown once, stored as SHA-256, one role each and never Owner, revocable; writes are audited as `api-key:<id>` | The Settings card asks for API keys. A key that can't be Owner can't mint keys, change settings or revoke agents, so a leaked key is contained |  Done |
+| D65 | Users, roles and SSO stay in Keycloak; the Settings screen shows the role matrix and links Owners to the Keycloak console | Plug in, don't replace: Keycloak already brokers Google, Entra ID and SAML; a second user store would drift |  Done |
 
 ## 6 Dec 2026 (Week 4)
 | # | Decision | Why | Status |

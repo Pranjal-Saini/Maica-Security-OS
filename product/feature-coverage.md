@@ -76,10 +76,10 @@ Every bullet on the wireframe's feature map ([Wireframe screens explained](wiref
 ## Settings & admin (V1)
 | Feature | Status | Where |
 | --- | --- | --- |
-| Users, roles, SSO | Partial, milestone 2 | Keycloak holds users, roles and SSO; no screen yet |
-| Data Protection Officer details | Planned, milestone 2 | |
-| Regulations in scope | Planned, milestone 2 | |
-| Billing and API keys | Planned, milestone 2 | API keys; billing waits on pricing |
+| Users, roles, SSO | Built | Settings: role matrix, your roles, link to Keycloak for users and SSO ([D65](../plan/decision-log.md)) |
+| Data Protection Officer details | Built | Settings: DPO and grievance officer; the notice draft names them |
+| Regulations in scope | Built | Settings: DPDP, GDPR, SDF duties, sector rules (stored; sector rules themselves are P3) |
+| Billing and API keys | Partial | API keys built ([D64](../plan/decision-log.md)); billing waits on pricing ([open question 19](../plan/open-questions.md)) |
 
 ## Later phases (not in V1)
 | Card | Phase | Status |

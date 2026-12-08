@@ -33,6 +33,8 @@ The data model as built (source of truth: `api/migrations/`, 001 for Week 1, 002
 | `breach_systems` | Systems hit by a breach | Composite FKs; unique per (breach, system) |
 | `duty_owners` | Who owns each readiness duty | One owner email per duty per tenant; also the reminder recipient |
 | `reminders` | Deadline reminders sent | Unique per (kind, subject) so each goes once; written only by the worker; audited |
+| `org_settings` | One row per tenant: legal name, DPO and grievance officer, regulations in scope, alert channels, digest switch | Slack and Teams URLs encrypted and never returned (migration 010) |
+| `api_keys` | Keys for machine access to the REST API | SHA-256 hash only; one role, never Owner; `revoked_at`; `last_used_at` written at most hourly; checked by the security-definer `api_key_auth()` (migration 010) |
 | `audit_log` | Hash-chained record of every write, plus events like exports | Append-only; written only by the trigger and `log_event()` |
 
 Not built yet: breach records and `evidence` (Week 4).
@@ -69,7 +71,7 @@ With no tenant set, `sos_app` sees nothing (tested).
 - `GET /data-map`: per system, the categories discovered by agents, the declared processing activities, and risks: `undeclared_data` (found but no purpose recorded), `stored_abroad`, `processor_abroad`, `no_processor_contract`. Home country is India.
 - `GET /ropa.csv`: the declared processing activities as CSV (system, data category, purpose, legal basis, processor, retention). Each export is audited.
 
-## Roles and permissions (provisional)
+## Roles and permissions
 | Action | Owner | DPO | Analyst | System owner | Auditor |
 | --- | --- | --- | --- | --- | --- |
 | Read the graph | yes | yes | yes | yes | yes |
@@ -90,6 +92,11 @@ With no tenant set, `sos_app` sees nothing (tested).
 | Read breaches and the dashboard | yes | yes | yes | yes | yes |
 | Assign duty owners | yes | yes | no | no | no |
 | Evidence pack | yes | yes | no | no | yes |
+| Read settings (officers, regulations) | yes | yes | yes | yes | yes |
+| Change settings and alert channels | yes | no | no | no | no |
+| Create or revoke API keys | yes | no | no | no | no (list: yes) |
+
+An API key acts with its one role (never Owner), so the same table applies to it.
 
 The role set was picked on 6 Dec 2026 and approved on 7 Dec 2026: see [Open questions](../plan/open-questions.md) and [Decision log](../plan/decision-log.md).
 

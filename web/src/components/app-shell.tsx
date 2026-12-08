@@ -28,6 +28,7 @@ const NAV = [
   ["/breaches", "Breaches"],
   ["/notices", "Notice & consent"],
   ["/integrations", "Integrations"],
+  ["/settings", "Settings"],
 ] as const;
 
 function rolesOf(user: User): string[] {

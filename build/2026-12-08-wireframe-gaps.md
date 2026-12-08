@@ -22,4 +22,24 @@ Cards: *Data discovery & map* and *Data inventory & sensitivity*.
 - API 66 of 66 pass (2 new): the inventory lists findings with owner and retention, the RoPA fallback works, retention 0 is refused, and another tenant sees nothing.
 - Playwright 4 of 4 pass (1 new: processor → purpose → flow picture → inventory retention). Two older selectors were made exact, because the data map now has two *Name* and two *Country* fields.
 
+## 2. Settings
+Card: *Settings & admin*. New screen `/settings` and migration 010.
+- **Organisation and officers:** legal name, industry, DPO and grievance officer. Everyone can read them; only the Owner edits. The notice draft now names the officers when they're recorded.
+- **Regulations in scope:** DPDP, GDPR, Significant Data Fiduciary duties, sector rules. Stored for now; nothing filters on them yet.
+- **Alert channels:** Slack and Teams incoming-webhook URLs, with the same SSRF check as webhooks, stored encrypted and never returned. Also a weekly-digest switch. Both are used in milestone 3.
+- **Users, roles and SSO** stay in Keycloak ([D65](../plan/decision-log.md)). The screen shows the role matrix and the caller's roles, and links Owners to the Keycloak console.
+- **API keys** ([D64](../plan/decision-log.md)): `sos_…`, shown once, stored as SHA-256 and checked by the security-definer `api_key_auth()`. Each key has one role and is never Owner, can be revoked, and is audited as `api-key:<id>`. `last_used_at` is written at most hourly, so routine calls don't flood the audit chain.
+- **Billing:** not built; pricing isn't decided ([open question 19](../plan/open-questions.md)).
+
+**Verified:**
+- API 69 of 69 pass (3 new):
+  - only the Owner changes settings;
+  - channel URLs appear in no response and no audit entry;
+  - bad regulations and emails are refused;
+  - a key can't be Owner, can't be created by a DPO, can't write with an Auditor role or mint keys, and sees only its tenant;
+  - a key's writes are attributed to it, and a revoked or unknown key gets 401;
+  - the notice draft names the officers.
+- Mutation check: with `revoked_at` ignored in `api_key_auth()`, the key test fails.
+- Playwright 5 of 5 pass (1 new: DPO details and regulations persist; an API key is shown once and revoked).
+
 Related: [Feature coverage](../product/feature-coverage.md), [Build log: after V1](2026-12-07-after-v1.md), [Wireframe screens explained](../product/wireframe-screens.md), [Compliance graph schema](../architecture/compliance-graph-schema.md)

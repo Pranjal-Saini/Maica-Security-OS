@@ -13,7 +13,7 @@ from psycopg import sql
 from psycopg.types.json import Jsonb
 from pydantic import BaseModel, ConfigDict
 
-from . import agents, breach, consent, dashboard, datamap, notices, readiness, rights
+from . import agents, breach, consent, dashboard, datamap, notices, readiness, rights, settings
 from .auth import ANALYST, AUDITOR, DPO, OWNER, ROLES, SYSTEM_OWNER, User, current_user, require
 from .db import pool, tenant_tx
 
@@ -145,7 +145,7 @@ for _slug, _table, _model in [
     ("processing-activities", "processing_activities", ProcessingActivity),
 ]:
     app.include_router(graph_router(_slug, _table, _model))
-for _r in (agents, datamap, notices, consent, rights, breach, dashboard):
+for _r in (agents, datamap, notices, consent, rights, breach, dashboard, settings):
     app.include_router(_r.router)
 
 # Auth is bearer tokens, never cookies, so open CORS adds no ambient-credential risk; it lets the

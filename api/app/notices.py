@@ -37,6 +37,16 @@ def _content(body: NoticeIn) -> Jsonb:
     return Jsonb({k: v.model_dump() for k, v in body.content.items()})
 
 
+def _contacts(org: dict) -> list[str]:
+    """Officer contacts from Settings, when recorded."""
+    out = []
+    for role, name, email in (("Data Protection Officer", org.get("dpo_name"), org.get("dpo_email")),
+                              ("Grievance officer", org.get("grievance_name"), org.get("grievance_email"))):
+        if name or email:
+            out.append(f"{role}: {' '.join(x for x in (name, f'<{email}>' if email else None) if x)}.")
+    return out
+
+
 @router.post("/notices/draft")
 def generate_draft(user: User = Depends(require(OWNER, DPO))):
     """English draft built from the data map: every purpose with its data categories and legal basis.
@@ -47,6 +57,7 @@ def generate_draft(user: User = Depends(require(OWNER, DPO))):
             " coalesce(array_agg(distinct d.name) filter (where d.name is not null), '{}') as categories"
             " from purposes pu left join processing_activities pa on pa.purpose_id = pu.id"
             " left join data_categories d on d.id = pa.data_category_id group by pu.id order by pu.name").fetchall()
+        org = c.execute("select legal_name, dpo_name, dpo_email, grievance_name, grievance_email from org_settings").fetchone() or {}
     basis = {"consent": "your consent", "legitimate_use": "a legitimate use permitted by law"}
     lines = ["We collect and use the following personal data, for these purposes:", ""]
     for r in rows:
@@ -58,6 +69,7 @@ def generate_draft(user: User = Depends(require(OWNER, DPO))):
               "from the privacy choices link on our site.",
               "You can ask to access, correct or erase your data, nominate someone to act for you, "
               "or raise a grievance through our privacy request portal.",
+              *_contacts(org),
               "If you are not satisfied with our response, you can complain to the Data Protection Board of India."]
     return {"content": {"en": {"title": "Privacy notice", "body": "\n".join(lines)}}}
 

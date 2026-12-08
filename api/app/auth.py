@@ -27,6 +27,15 @@ def current_user(request: Request) -> User:
     if not header.lower().startswith("bearer "):
         raise HTTPException(401, "missing bearer token")
     token = header[7:]
+    ip = request.client.host if request.client else ""
+    if token.startswith("sos_"):  # API key (app/settings.py): one role, never Owner
+        import hashlib
+        from .db import pool
+        with pool.connection() as c:
+            row = c.execute("select * from api_key_auth(%s)", (hashlib.sha256(token.encode()).digest(),)).fetchone()
+        if not row:
+            raise HTTPException(401, "invalid token")
+        return User(f"api-key:{row['id']}", str(row["tenant_id"]), frozenset({row["role"]}) & ROLES, ip)
     try:
         key = jwks.get_signing_key_from_jwt(token).key
         claims = jwt.decode(token, key, algorithms=["RS256"], audience=AUDIENCE, issuer=ISSUER,
@@ -35,7 +44,7 @@ def current_user(request: Request) -> User:
     except (jwt.PyJWTError, KeyError, ValueError, TypeError):
         raise HTTPException(401, "invalid token")
     roles = frozenset(claims.get("realm_access", {}).get("roles", [])) & ROLES
-    return User(claims["sub"], tenant, roles, request.client.host if request.client else "")
+    return User(claims["sub"], tenant, roles, ip)
 
 
 def require(*allowed: str):
