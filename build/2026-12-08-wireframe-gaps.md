@@ -42,4 +42,26 @@ Card: *Settings & admin*. New screen `/settings` and migration 010.
 - Mutation check: with `revoked_at` ignored in `api_key_auth()`, the key test fails.
 - Playwright 5 of 5 pass (1 new: DPO details and regulations persist; an API key is shown once and revoked).
 
+## 3. Alerts and the weekly digest
+Cards: *Compliance overview* (weekly digest) and *Built into every module* (email / Slack / Teams alerts). Migration 011.
+- **Chat alerts** ([D67](../plan/decision-log.md)): outbox kind `chat` posts `{"text": …}`, which Slack and Teams incoming webhooks both accept.
+  - The URL travels inside the encrypted payload and passes the webhook SSRF check at send time.
+  - Delivery errors record the failure type, never the URL.
+  - `enqueue_chat()` filters by tenant explicitly, because the worker's role sees every tenant's settings.
+- **What gets posted:** deadline reminders (copied from the email), a new breach (also emailed at once to the breach duty owner, because the 72-hour clock has started), a verified rights request (kind and due date only, no identity), and the digest.
+- **Weekly digest** ([D66](../plan/decision-log.md)): `python -m app.digest`, run weekly by a scheduler.
+  - Runs as `sos_app`, one tenant at a time, using the dashboard's own `build_overview()`, so the numbers match.
+  - Contains the readiness score, the five biggest gaps with owners, rights and breach counts, and deadlines in the next 7 days or overdue. No personal data.
+  - Goes to the DPO email in Settings when switched on, at most once per tenant per ISO week.
+- `dashboard.py` now has `build_overview()` shared by the screen and the digest.
+
+**Verified:**
+- API 73 of 73 pass (4 new):
+  - breach and rights alerts reach both channels without the requester's identity;
+  - a failing channel (HTTP 500, unreachable) leaves no URL in `last_error`;
+  - the digest matches the dashboard score, holds only its tenant's data, isn't sent when switched off, and goes once per ISO week;
+  - worker reminders post only to their own tenant's channel, even with another tenant's settings row first.
+- Mutation checks: dropping the tenant filter in `enqueue_chat()`, and re-raising the raw delivery error, each fail a test.
+- The breach reminder test now counts the new "Breach reported" emails separately.
+
 Related: [Feature coverage](../product/feature-coverage.md), [Build log: after V1](2026-12-07-after-v1.md), [Wireframe screens explained](../product/wireframe-screens.md), [Compliance graph schema](../architecture/compliance-graph-schema.md)

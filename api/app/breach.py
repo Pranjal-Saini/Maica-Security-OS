@@ -12,6 +12,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from psycopg import sql
 from pydantic import BaseModel, ConfigDict, Field
 
+from . import outbox, reminders
 from .auth import ANALYST, DPO, OWNER, ROLES, SYSTEM_OWNER, User, require
 from .db import tenant_tx
 
@@ -53,6 +54,21 @@ class BreachIn(BaseModel):
     system_ids: list[UUID] = []
 
 
+def _alert_opened(c, tenant_id: str, breach_id, body: BreachIn):
+    """Tell the breach duty owner (email) and the alert channels (chat) at once: the 72-hour clock is running."""
+    drill = "[DRILL] " if body.is_drill else ""
+    subject = f"{drill}Breach reported: {body.title} ({body.severity})"
+    text = (f"{subject}\nThe 72-hour Board report clock has started.\n"
+            f"Open it: {reminders.WEB_URL}/breaches/view/?id={breach_id}")
+    owner = c.execute("select owner_email from duty_owners where duty = 'breach'").fetchone()
+    if owner:
+        c.execute("insert into reminders (kind, subject_id, sent_to) values ('breach_opened', %s, %s)",
+                  (breach_id, owner["owner_email"]))
+        outbox.enqueue_email(c, tenant_id, owner["owner_email"], subject,
+                             text + "\n\nYou get this because you own the breach duty in Security OS.")
+    outbox.enqueue_chat(c, tenant_id, text)
+
+
 @router.post("/breaches", status_code=201)
 def create_breach(body: BreachIn, user: User = Depends(require(*STAFF))):
     """Anyone on staff can open a breach record: speed matters more than polish here."""
@@ -64,6 +80,7 @@ def create_breach(body: BreachIn, user: User = Depends(require(*STAFF))):
                       (body.title, body.description, body.severity, body.is_drill, body.aware_at, user.sub)).fetchone()
         for sid in body.system_ids:
             c.execute("insert into breach_systems (breach_id, system_id) values (%s, %s)", (b["id"], sid))
+        _alert_opened(c, user.tenant_id, b["id"], body)
         return _detail(c, b["id"])
 
 

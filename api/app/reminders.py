@@ -56,6 +56,8 @@ def enqueue_reminders(dsn=outbox.WORKER_DSN) -> int:
             c.execute("select set_config('app.tenant_id', %s, true)", (tenant,))  # outbox and audit rows
             if c.execute("insert into reminders (kind, subject_id, sent_to) values (%s, %s, %s)"
                          " on conflict do nothing returning id", (r["reminder"], r["id"], r["owner_email"])).fetchone():
-                outbox.enqueue_email(c, tenant, r["owner_email"], *_message(r))
+                subject, body = _message(r)
+                outbox.enqueue_email(c, tenant, r["owner_email"], subject, body)
+                outbox.enqueue_chat(c, tenant, subject + "\n" + body.split("\n\n")[0])  # without the email footer
                 sent += 1
     return sent

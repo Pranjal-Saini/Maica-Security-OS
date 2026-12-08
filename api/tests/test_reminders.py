@@ -65,7 +65,9 @@ def test_breach_reminders_thresholds_drills_and_isolation(client, tenant):
 
     enqueue_reminders(WORKER_DSN)
     emails, _ = drain()                              # one drain: see every recipient
-    got = sorted(subj for addr, subj, _ in emails if addr == to)
+    opened = [subj for addr, subj, _ in emails if addr == to and "Breach reported:" in subj]
+    assert len(opened) == 5 and "[DRILL] Breach reported: Practice (medium)" in opened  # told at once, each breach
+    got = sorted(subj for addr, subj, _ in emails if addr == to and "Breach reported:" not in subj)
     assert len(got) == 3, got
     assert got[0].startswith("Overdue: breach report") and got[1].startswith("Under 24 hours")
     assert got[2].startswith("[DRILL] Under 24 hours")

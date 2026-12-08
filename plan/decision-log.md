@@ -25,6 +25,8 @@ Build decisions with their reasons, newest first. **Provisional** marked calls t
 | D63 | Retention is set per data category (migration 009) as the default; a processing activity's own `retention_days` overrides it, and the RoPA shows whichever applies | The wireframe asks for retention per category; keeping the per-activity value means no recorded retention changes | Done |
 | D64 | API keys (`sos_…`) for machine access: shown once, stored as SHA-256, one role each and never Owner, revocable; writes are audited as `api-key:<id>` | The Settings card asks for API keys. A key that can't be Owner can't mint keys, change settings or revoke agents, so a leaked key is contained |  Done |
 | D65 | Users, roles and SSO stay in Keycloak; the Settings screen shows the role matrix and links Owners to the Keycloak console | Plug in, don't replace: Keycloak already brokers Google, Entra ID and SAML; a second user store would drift |  Done |
+| D66 | The weekly digest is a scheduled command (`python -m app.digest`) that runs as `sos_app`, one tenant at a time under RLS, with `digest_tenants()` (security definer) listing who wants one; once per ISO week through `reminders` | Its numbers must match the dashboard, which reads tables the worker role can't. Widening the worker (D57) would undo its least privilege |  Done |
+| D67 | Slack and Teams alerts go through the outbox as kind `chat`; the URL travels inside the encrypted payload, and delivery errors name the failure type, never the URL | Incoming-webhook URLs are bearer secrets; `last_error` is stored in plain text |  Done |
 
 ## 6 Dec 2026 (Week 4)
 | # | Decision | Why | Status |

@@ -43,6 +43,17 @@ def enqueue_email(c, tenant_id: str, to: str, subject: str, body: str):
     c.execute("insert into outbox (kind, payload_enc) values ('email', %s)", (crypto.encrypt(tenant_id, payload),))
 
 
+def enqueue_chat(c, tenant_id: str, text: str) -> int:
+    """Copy an alert to the tenant's Slack / Teams channels (Settings). Text only: never personal data.
+    Filters by tenant explicitly because the worker's role sees every tenant's settings."""
+    row = c.execute("select slack_url_enc, teams_url_enc from org_settings where tenant_id = %s", (tenant_id,)).fetchone()
+    urls = [crypto.decrypt(tenant_id, enc) for enc in (row["slack_url_enc"], row["teams_url_enc"]) if enc] if row else []
+    for url in urls:
+        c.execute("insert into outbox (kind, payload_enc) values ('chat', %s)",
+                  (crypto.encrypt(tenant_id, json.dumps({"url": url, "text": text})),))
+    return len(urls)
+
+
 # ---- delivery ---------------------------------------------------------------------------
 
 def allow_private() -> bool:
@@ -87,6 +98,16 @@ def _deliver(job, http, smtp):
     if job["kind"] == "email":
         p = json.loads(payload)
         smtp(p["to"], p["subject"], p["body"])
+        return
+    if job["kind"] == "chat":  # Slack and Teams incoming webhooks both accept {"text": ...}
+        p = json.loads(payload)
+        check_webhook_url(p["url"])
+        try:
+            r = http.post(p["url"], json={"text": p["text"]}, timeout=10, follow_redirects=False)
+        except httpx.HTTPError as e:  # its message names the URL, which is a secret: keep it out of last_error
+            raise RuntimeError(f"chat delivery failed: {type(e).__name__}") from None
+        if r.status_code >= 400:
+            raise RuntimeError(f"chat endpoint returned {r.status_code}")
         return
     check_webhook_url(job["url"])
     body, ts = payload.encode(), str(int(time.time()))

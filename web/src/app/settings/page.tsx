@@ -77,7 +77,7 @@ function Alerts({ st, owner, onSaved }: { st: Settings; owner: boolean; onSaved:
         <label className="flex items-center gap-2">
           <Checkbox aria-label="Weekly digest" disabled={!owner} checked={st.digest_enabled}
                     onCheckedChange={(v) => put({ digest_enabled: !!v })} />
-          Weekly digest for leadership (readiness, open risks, deadlines), emailed to the DPO every Monday</label>
+          Weekly digest for leadership (readiness, open risks, deadlines), emailed to the DPO once a week</label>
       </CardContent>
     </Card>
   );

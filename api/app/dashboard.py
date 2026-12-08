@@ -99,23 +99,28 @@ def build_readiness(c) -> dict:
                      for g in result["gaps"]]}
 
 
+def build_overview(c) -> dict:
+    """Everything on the overview screen; also the weekly digest (app/digest.py)."""
+    r = build_readiness(c)
+    deadlines = c.execute(
+        "select 'breach' as kind, id, title as label, aware_at + interval '72 hours' as due_at, is_drill"
+        " from breaches where board_reported_at is null and status <> 'closed'"
+        " union all select 'rights_request', id, kind, due_at, false from cases where status = 'open'"
+        " order by due_at limit 20").fetchall()
+    counts = c.execute(
+        "select (select count(*) from systems) as systems, (select count(*) from findings) as findings,"
+        " (select count(*) from cases where status = 'open') as open_requests,"
+        " (select count(*) from cases where status = 'open' and due_at < now()) as overdue_requests,"
+        " (select count(*) from breaches where status <> 'closed' and not is_drill) as open_breaches,"
+        " (select count(*) from agents where revoked_at is null) as agents").fetchone()
+    return {"readiness": r, "deadlines": deadlines, "counts": counts,
+            "days_to_dpdp": (DPDP_DATE - datetime.now(timezone.utc).date()).days}
+
+
 @router.get("/dashboard")
 def dashboard(user: User = Depends(require(*ROLES))):
     with tenant_tx(user) as c:
-        r = build_readiness(c)
-        deadlines = c.execute(
-            "select 'breach' as kind, id, title as label, aware_at + interval '72 hours' as due_at, is_drill"
-            " from breaches where board_reported_at is null and status <> 'closed'"
-            " union all select 'rights_request', id, kind, due_at, false from cases where status = 'open'"
-            " order by due_at limit 20").fetchall()
-        counts = c.execute(
-            "select (select count(*) from systems) as systems, (select count(*) from findings) as findings,"
-            " (select count(*) from cases where status = 'open') as open_requests,"
-            " (select count(*) from cases where status = 'open' and due_at < now()) as overdue_requests,"
-            " (select count(*) from breaches where status <> 'closed' and not is_drill) as open_breaches,"
-            " (select count(*) from agents where revoked_at is null) as agents").fetchone()
-    return {"readiness": r, "deadlines": deadlines, "counts": counts,
-            "days_to_dpdp": (DPDP_DATE - datetime.now(timezone.utc).date()).days}
+        return build_overview(c)
 
 
 class OwnerIn(BaseModel):

@@ -15,7 +15,7 @@ Every bullet on the wireframe's feature map ([Wireframe screens explained](wiref
 | DPDP + GDPR readiness score | Built | Overview screen; assessment plus live evidence per duty ([Breach, dashboard and evidence pack](../architecture/breach-and-dashboard.md)) |
 | Open risks and deadlines | Built | Overview: top risks, rights and breach deadlines |
 | Module health at a glance | Built | Overview: one row per duty with status and owner |
-| Weekly digest for leadership | Planned, milestone 3 | |
+| Weekly digest for leadership | Built | `python -m app.digest`, weekly: readiness score, biggest gaps, rights and breach counts, deadlines; to the DPO and chat ([D66](../plan/decision-log.md)) |
 
 ## Data discovery & map (V1)
 | Feature | Status | Where |
@@ -96,7 +96,7 @@ Every bullet on the wireframe's feature map ([Wireframe screens explained](wiref
 | Multi-tenant, data in India | Built: Postgres RLS per tenant; hosting in AWS Mumbai is planned with production infra |
 | Raw PII stays in client environment | Built: the agent sends counts only; canary check |
 | Audit trail on every action | Built: hash-chained, append-only |
-| Email / Slack / Teams alerts | Partial, milestone 3: email only |
+| Email / Slack / Teams alerts | Built: deadline reminders, new breaches, verified rights requests and the digest go to email and to Slack / Teams channels set in Settings ([D67](../plan/decision-log.md)) |
 | Tasks and owners | Built: duty owners, rights tasks per system, breach checklist |
 | DPDP + GDPR rulebook | Built: the duty map drives the assessment and evidence ([duty map](../architecture/dpdp-gdpr-duty-map.md)) |
 | Optional AI assistant | Not built: deferred (DPO assistant); LLM calls stay opt-in |

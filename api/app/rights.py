@@ -14,7 +14,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, ConfigDict, Field
 
-from . import crypto, outbox
+from . import crypto, outbox, reminders
 from .auth import ANALYST, AUDITOR, DPO, OWNER, SYSTEM_OWNER, User, require
 from .db import tenant_tx
 from .public import rate_limit, site_ctx
@@ -103,6 +103,8 @@ def _open_case(c, tenant_id: str, case: dict):
         for s in systems:
             c.execute("insert into case_tasks (case_id, system_id) values (%s, %s)", (case["id"], s["id"]))
     due = c.execute("select due_at from cases where id = %s", (case["id"],)).fetchone()["due_at"]
+    outbox.enqueue_chat(c, tenant_id, f"New {case['kind']} request verified, due {due:%d %b %Y}.\n"  # no identity
+                                      f"Open it: {reminders.WEB_URL}/requests/view/?id={case['id']}")
     outbox.enqueue_event(c, tenant_id, "rights_request.verified", {
         "case_id": case["id"], "kind": case["kind"], "requester": crypto.decrypt(tenant_id, case["requester_enc"]),
         "due_at": due, "systems": [{"id": s["id"], "name": s["name"]} for s in systems]})
