@@ -1,6 +1,9 @@
 """Find one person's records for a rights request. The control plane sends the requester's email and
 the locations where this agent earlier found email addresses; the agent counts matching rows or lines
-there and returns only (source, location, count). The email stays in memory and is never logged.
+there and returns only (source, location, count, categories): the categories are detector codes for
+the kinds of data held with the person in those rows or lines (e.g. IN_PAN), never values. The email
+stays in memory and is never logged. In files and S3 the whole address must match: a@x.in does not
+count aa@x.in or a@x.in.co.
 
 Erasure (D72) is off unless the client switches it on for a source, in agent.toml:
     actions = ["erase"]
@@ -21,22 +24,31 @@ and a file location must resolve inside the configured folder.
 import hashlib
 import json
 import os
+import re
 from datetime import datetime, timezone
 from pathlib import Path
 
 from .connectors import READ_ONLY, SYSTEM_SCHEMAS
+from .detect import detect
 
 MAX_FILE_BYTES = 50_000_000
 MAX_ERASE = 100   # per location: more than this means the match is wider than one person
 MAX_EXPORT = 1000  # per location, for access copies: more is left for a person to check
+SAMPLE_ROWS = 20   # of the person's rows per location, checked for which kinds of data sit with them
 
 
 def erase_enabled(src: dict) -> bool:
     return src.get("type") in ("postgres", "mysql") and "erase" in src.get("actions", []) and bool(src.get("write_dsn"))
 
 
-def _matching_lines(lines, needle: str) -> list[str]:
-    return [t for ln in lines if needle in (t := ln.decode("utf-8", errors="ignore").rstrip("\r\n")).lower()]
+def _matching_lines(lines, email: str) -> list[str]:
+    whole = re.compile(r"(?<![\w.%+-])" + re.escape(email) + r"(?![\w-]|\.\w)")   # the whole address only
+    return [t for ln in lines if whole.search((t := ln.decode("utf-8", errors="ignore").rstrip("\r\n")).lower())]
+
+
+def _kinds(texts) -> list[str]:
+    """Detector codes present in the person's own rows or lines. Codes only, never values."""
+    return sorted(set().union(*(detect(t) for t in texts)))
 
 
 def _real(insp, schemas, loc: str):
@@ -49,8 +61,8 @@ def _real(insp, schemas, loc: str):
     return schema, tname, cname
 
 
-def find_sql(src: dict, email: str, locations: list[str]) -> dict[str, int]:
-    from sqlalchemy import String, cast, column, create_engine, func, inspect, select, table, text
+def find_sql(src: dict, email: str, locations: list[str]) -> dict[str, tuple[int, list[str]]]:
+    from sqlalchemy import MetaData, String, Table, cast, create_engine, func, inspect, select, text
 
     out = {}
     eng = create_engine(src["dsn"])
@@ -64,9 +76,12 @@ def find_sql(src: dict, email: str, locations: list[str]) -> dict[str, int]:
                 if not (real := _real(insp, schemas, loc)):
                     continue  # gone since the scan, or not a real column
                 schema, tname, cname = real
-                q = select(func.count()).select_from(table(tname, schema=schema)).where(
-                    func.lower(cast(column(cname), String)) == email)
-                out[loc] = conn.execute(q).scalar_one()
+                t = Table(tname, MetaData(), schema=schema, autoload_with=conn)
+                match = func.lower(cast(t.c[cname], String)) == email
+                n = conn.execute(select(func.count()).select_from(t).where(match)).scalar_one()
+                rows = conn.execute(select(t).where(match).limit(SAMPLE_ROWS)).all() if n else []
+                out[loc] = (n, _kinds(str(v) for r in rows for v in r
+                                      if v is not None and not isinstance(v, (bytes, bytearray, memoryview))))
     finally:
         eng.dispose()
     return out
@@ -152,12 +167,12 @@ def lines_s3(src: dict, email: str, locations: list[str]) -> dict[str, list[str]
     return out
 
 
-def find_files(src: dict, email: str, locations: list[str]) -> dict[str, int]:
-    return {k: len(v) for k, v in lines_files(src, email, locations).items()}
+def find_files(src: dict, email: str, locations: list[str]) -> dict[str, tuple[int, list[str]]]:
+    return {k: (len(v), _kinds(v[:SAMPLE_ROWS])) for k, v in lines_files(src, email, locations).items()}
 
 
-def find_s3(src: dict, email: str, locations: list[str]) -> dict[str, int]:
-    return {k: len(v) for k, v in lines_s3(src, email, locations).items()}
+def find_s3(src: dict, email: str, locations: list[str]) -> dict[str, tuple[int, list[str]]]:
+    return {k: (len(v), _kinds(v[:SAMPLE_ROWS])) for k, v in lines_s3(src, email, locations).items()}
 
 
 FINDERS = {"postgres": find_sql, "mysql": find_sql, "files": find_files, "s3": find_s3}
@@ -197,7 +212,10 @@ def run_job(cfg: dict, job: dict) -> dict:
                 copy += [{"source": src["name"], "location": loc, "records": recs} for loc, recs in found.items()]
                 counts = {loc: len(recs) for loc, recs in found.items()}
             else:
-                counts = FINDERS[src["type"]](src, email, [x["location"] for x in locs])
+                found = FINDERS[src["type"]](src, email, [x["location"] for x in locs])
+                matches += [{"source": src["name"], "location": loc, "count": n, "categories": kinds}
+                            for loc, (n, kinds) in found.items()]
+                continue
         except Exception as e:  # noqa: BLE001  one broken source must not stop the others
             errors.append(f"{src['name']}: {type(e).__name__}")
             continue

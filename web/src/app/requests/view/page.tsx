@@ -13,7 +13,7 @@ type Case = { id: string; kind: string; status: string; requester: string; detai
   overdue: boolean; tasks: Task[]; draft?: string;
   find?: { jobs: { id: string; action: Action; agent: string; status: string; error: string | null; done_at: string | null;
                    file_sha256: string | null; file_bytes: number | null }[];
-           matches: { system: string; erase_enabled: boolean; action: Action; location: string; matches: number }[] } };
+           matches: { system: string; erase_enabled: boolean; action: Action; location: string; matches: number; categories: string[] }[] } };
 type Action = "find" | "erase" | "export";
 const JOB = { find: ["search", "searching"], erase: ["erasure", "erasing"], export: ["copy", "copying"] } as const;
 
@@ -70,6 +70,7 @@ export default function RequestView() {
                   SHA-256 <code className="text-xs" title={j.file_sha256}>{j.file_sha256.slice(0, 12)}…</code>)</span>}</div>))}
             {found.map((m, i) => (
               <div key={i} data-testid="match"><strong>{m.matches}</strong> record{m.matches === 1 ? "" : "s"} in {m.system} at <code className="text-xs">{m.location}</code>
+                {m.categories.length > 0 && <span> · with {m.categories.join(", ")}</span>}
                 {c.kind === "erasure" && <span className="text-muted-foreground"> · {m.erase_enabled ? "the agent can erase these" : "erase by hand (agent erasure is off for this system)"}</span>}</div>))}
             {erased.map((m, i) => (
               <div key={`e${i}`} data-testid="erased" className="text-green-800">Erased <strong>{m.matches}</strong> record{m.matches === 1 ? "" : "s"} in {m.system} at <code className="text-xs">{m.location}</code></div>))}

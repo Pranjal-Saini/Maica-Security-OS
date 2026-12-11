@@ -87,3 +87,19 @@ def test_revoked_agent_gets_no_job(client, tenant):
     case_id, _ = verified_case(client, s)
     assert client.get(f"/cases/{case_id}", headers=token(tenant, "owner")).json()["find"]["jobs"] == []
     assert post(a, "/agent/v1/jobs/claim", {}).status_code == 401
+
+
+def test_find_reports_kinds_of_data_as_codes_only(client, tenant):
+    from test_erasure import agent_with, tasks
+    s = setup(client, tenant)
+    crm = agent_with(client, tenant, ("crm.customers.email", "EMAIL_ADDRESS", 50), name="CRM db", erase=False)
+    case_id, _ = verified_case(client, s)
+    [job] = post(crm, "/agent/v1/jobs/claim", {}).json()
+    url = f"/agent/v1/jobs/{job['id']}/result"
+    match = {"source": "CRM db", "location": "crm.customers.email", "count": 2}
+    for bad in (["ABCPE1234F"], ["IN_PAN"] * 9):                        # a value, or more codes than exist
+        assert post(crm, url, {"matches": [{**match, "categories": bad}]}).status_code == 422
+    assert post(crm, url, {"matches": [{**match, "categories": ["IN_PAN", "IN_MOBILE", "IN_PAN"]}]}).status_code == 200
+    case, t = tasks(client, tenant, case_id)
+    assert "Data held with them: Mobile number, PAN." in t["CRM db"]["note"]
+    assert case["find"]["matches"][0]["categories"] == ["Mobile number", "PAN"]

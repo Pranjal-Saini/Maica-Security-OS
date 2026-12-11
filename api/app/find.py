@@ -21,7 +21,7 @@ from pydantic import Field, ValidationError, field_validator
 from starlette.concurrency import run_in_threadpool
 
 from . import crypto, outbox, reminders
-from .agents import CATEGORIES, VALUE_SHAPED, Strict, _verify
+from .agents import CATEGORIES, VALUE_SHAPED, Category, Strict, _verify
 from .auth import DPO, OWNER, User, require
 from .db import tenant_tx
 
@@ -48,9 +48,12 @@ def case_find(c, case_id) -> dict:
     jobs = c.execute("select j.id, j.action, a.name as agent, j.status, j.error, j.created_at, j.done_at,"
                      " j.file_sha256, j.file_bytes from find_jobs j"
                      " join agents a on a.id = j.agent_id where j.case_id = %s order by j.created_at", (case_id,)).fetchall()
-    matches = c.execute("select m.system_id, s.name as system, s.erase_enabled, j.action, m.location, m.matches, m.found_at"
+    matches = c.execute("select m.system_id, s.name as system, s.erase_enabled, j.action, m.location, m.matches,"
+                        " m.categories, m.found_at"
                         " from case_matches m join systems s on s.id = m.system_id join find_jobs j on j.id = m.job_id"
                         " where m.case_id = %s order by j.action, s.name, m.location", (case_id,)).fetchall()
+    for m in matches:
+        m["categories"] = [CATEGORIES[code][0] for code in m["categories"]]   # labels for the screen
     return {"jobs": jobs, "matches": matches}
 
 
@@ -167,6 +170,7 @@ class MatchIn(Strict):
     source: Annotated[str, Field(min_length=1, max_length=200)]
     location: Annotated[str, Field(min_length=1, max_length=500)]
     count: Annotated[int, Field(ge=0, le=100_000_000)]
+    categories: Annotated[list[Category], Field(max_length=len(CATEGORIES))] = []   # kinds of data with the person
 
     @field_validator("location")
     @classmethod
@@ -213,12 +217,14 @@ def _result(agent: User, job_id: UUID, res: ResultIn) -> dict:
         for m in res.matches:
             if (m.source, m.location) not in asked:   # answers only what was asked
                 raise HTTPException(422, "match for a location that was not in the job")
-            c.execute("insert into case_matches (case_id, job_id, system_id, location, matches) values (%s, %s, %s, %s, %s)",
-                      (job["case_id"], job_id, systems[m.source], m.location, m.count))
+            c.execute("insert into case_matches (case_id, job_id, system_id, location, matches, categories)"
+                      " values (%s, %s, %s, %s, %s, %s)",
+                      (job["case_id"], job_id, systems[m.source], m.location, m.count, sorted(set(m.categories))))
         c.execute("update find_jobs set status = 'done', done_at = now(), identifier_enc = null, error = %s,"
                   " file_sha256 = %s, file_bytes = %s where id = %s",
                   (res.error, res.file and res.file.sha256, res.file and res.file.bytes, job_id))
         job["file"] = res.file
+        job["kinds"] = {(m.source, m.location): m.categories for m in res.matches}
         _settle_tasks(c, agent_id, job, {(m.source, m.location): m.count for m in res.matches}, systems)
         mark_ready(c, agent.tenant_id, job["case_id"])
     return {"matches": len(res.matches)}
@@ -239,7 +245,9 @@ def _settle_tasks(c, agent_id: str, job: dict, got: dict, systems: dict) -> None
             if finished and total == 0:
                 status, note = "not_found", f"Searched {len(locs)} places automatically: this person was not found."
             elif total:
-                status, note = "open", f"Found {total} records automatically in: {where}."
+                kinds = sorted({CATEGORIES[k][0] for x, n in answered if n for k in job["kinds"].get((source, x["location"]), [])})
+                status, note = "open", (f"Found {total} records automatically in: {where}."
+                                        + (f" Data held with them: {', '.join(kinds)}." if kinds else ""))
             else:
                 status, note = "open", "The automatic search could not finish here: please check by hand."
         elif job["action"] == "export":
