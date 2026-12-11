@@ -12,9 +12,10 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import FileResponse
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from . import crypto, find, outbox, reminders
+from .agents import CATEGORIES
 from .auth import ANALYST, AUDITOR, DPO, OWNER, SYSTEM_OWNER, User, require
 from .db import tenant_tx
 from .public import rate_limit, site_ctx
@@ -35,6 +36,15 @@ class RequestIn(BaseModel):
     kind: Literal["access", "correction", "erasure", "nomination", "grievance"]
     email: Annotated[str, Field(max_length=254, pattern=r"^[^@\s]+@[^@\s]+\.[^@\s]+$")]  # the code proves it
     details: Annotated[str, Field(max_length=5000)] = ""
+    # Correction requests: which detail is wrong and its right value (D78). Checked and normalised here.
+    corrections: dict[Literal[find.CORRECTABLE], Annotated[str, Field(max_length=254)]] = {}
+
+    @model_validator(mode="after")
+    def clean(self):
+        if self.corrections and self.kind != "correction":
+            raise ValueError("corrections only go with a correction request")
+        self.corrections = {k: find.clean_correction(k, v) for k, v in self.corrections.items() if v.strip()}
+        return self
 
 
 def _new_code(tenant_id: str, case_id) -> tuple[str, bytes]:
@@ -50,11 +60,12 @@ def submit(site_key: UUID, body: RequestIn, request: Request):
     status_token = secrets.token_urlsafe(24)
     with tenant_tx(site.user) as c:
         case_id = c.execute(
-            "insert into cases (kind, requester_hash, requester_enc, details_enc, site_id, status_token_hash)"
-            " values (%s, %s, %s, %s, %s, %s) returning id",
+            "insert into cases (kind, requester_hash, requester_enc, details_enc, site_id, status_token_hash,"
+            " corrections_enc) values (%s, %s, %s, %s, %s, %s, %s) returning id",
             (body.kind, crypto.lookup_hash(site.tenant_id, email), crypto.encrypt(site.tenant_id, email),
              crypto.encrypt(site.tenant_id, body.details) if body.details else None, site.id,
-             crypto.token_hash(status_token))).fetchone()["id"]
+             crypto.token_hash(status_token),
+             crypto.encrypt(site.tenant_id, json.dumps(body.corrections)) if body.corrections else None)).fetchone()["id"]
         code, code_hash = _new_code(site.tenant_id, case_id)
         c.execute("update cases set code_hash = %s, code_expires_at = now() + %s where id = %s",
                   (code_hash, CODE_TTL, case_id))
@@ -145,6 +156,9 @@ def _view(user: User, case: dict, tasks=None) -> dict:
     if full:
         out["details"] = crypto.decrypt(user.tenant_id, case["details_enc"]) if case["details_enc"] else ""
         out["response"] = crypto.decrypt(user.tenant_id, case["response_enc"]) if case["response_enc"] else None
+    if case.get("corrections_enc"):   # the details to correct; only Owner and DPO see the new values
+        asked = json.loads(crypto.decrypt(user.tenant_id, case["corrections_enc"]))
+        out["corrections"] = [{"what": CATEGORIES[k][0], "value": v if full else None} for k, v in asked.items()]
     out["overdue"] = case["overdue"]
     if tasks is not None:
         out["tasks"] = tasks
@@ -176,7 +190,9 @@ def get_case(case_id: UUID, user: User = Depends(require(*STAFF, AUDITOR))):
         if not case:
             raise HTTPException(404, "not found")
         tasks = _tasks(c, case_id)
-        return {**_view(user, case, tasks), "find": find.case_find(c, case_id), "draft": _draft(case["kind"], tasks)}
+        plan = find.correction_plan(c, user.tenant_id, case_id) if case["kind"] == "correction" else None
+        return {**_view(user, case, tasks), "find": find.case_find(c, case_id), "draft": _draft(case["kind"], tasks),
+                "correction_plan": plan}
 
 
 def _draft(kind: str, tasks: list[dict]) -> str:

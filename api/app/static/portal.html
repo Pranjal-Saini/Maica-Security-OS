@@ -10,6 +10,7 @@
   input, select, textarea, button { font: inherit; width: 100%; box-sizing: border-box; padding: .5rem; margin-top: .25rem; }
   button { margin-top: 1.25rem; cursor: pointer; }
   [hidden] { display: none; }
+  fieldset { border: 1px solid #ccc; border-radius: 6px; margin-top: 1rem; }
   .note { color: #555; font-size: .9rem; }
   .error { color: #b00020; }
   .box { border: 1px solid #ccc; border-radius: 6px; padding: 1rem; margin-top: 1rem; }
@@ -31,6 +32,16 @@
     </select>
     <label for="email">Your email address</label>
     <input id="email" type="email" required autocomplete="email">
+    <fieldset id="fix" hidden>
+      <legend>What should we correct? Fill in only what is wrong.</legend>
+      <label for="fix-name">Your correct name</label>
+      <input id="fix-name" maxlength="100" autocomplete="name">
+      <label for="fix-email">Your correct email address</label>
+      <input id="fix-email" type="email" maxlength="254">
+      <label for="fix-phone">Your correct mobile number</label>
+      <input id="fix-phone" type="tel" maxlength="20" autocomplete="tel">
+      <p class="note">For anything else, say what is wrong in the details below.</p>
+    </fieldset>
     <label for="details">Details (optional)</label>
     <textarea id="details" rows="4" maxlength="5000"></textarea>
     <button type="submit">Send request</button>

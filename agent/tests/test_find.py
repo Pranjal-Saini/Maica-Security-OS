@@ -226,3 +226,44 @@ def test_erase_in_s3_uses_its_own_profile(tmp_path, monkeypatch):
                "write_profile": "sos-erase"}
         assert find.erase_s3(src, WHO, [{"location": "2026/list.csv", "expected": 1}]) == {"2026/list.csv": (1, "deleted")}
         assert s3.get_object(Bucket="exp", Key="2026/list.csv")["Body"].read() == b"other@x.in\n"
+
+
+def notes(db="agent_find"):
+    with psycopg.connect(f"postgresql://sos_owner:sos_owner_dev@localhost:5434/{db}") as c:
+        return sorted(n for (n,) in c.execute("select note from customers"))
+
+
+CORRECT = {"id": "c1", "action": "correct", "email": EMAIL, "changes": {"PERSON": "Asha R. Rao"},
+           "locations": [{"source": "CRM", "location": "public.customers.email", "expected": 2,
+                          "set": [{"column": "note", "category": "PERSON"}]}]}
+
+
+def test_correct_changes_only_their_rows_and_keeps_a_receipt_of_the_old_values(tmp_path, crm_db):
+    import hashlib
+    import json
+
+    src = crm(crm_db, actions=["correct"], write_dsn=crm_db)
+    assert find.correct_enabled(src) and not erase_enabled(src)
+    result = run_job({"export_dir": str(tmp_path), "sources": [src]}, CORRECT)
+    assert result["matches"] == [{"source": "CRM", "location": "public.customers.email", "kind": "email", "count": 2}]
+    assert result["error"] is None and "asha" not in str(result).lower()      # no values go back
+    assert notes() == ["Asha R. Rao", "Asha R. Rao", "c"]
+    data = (tmp_path / "correction-c1.json").read_bytes()
+    assert result["file"] == {"sha256": hashlib.sha256(data).hexdigest(), "bytes": len(data)}
+    change = json.loads(data)["changes"][0]
+    assert change["new"] == {"note": "Asha R. Rao"} and sorted(r["note"] for r in change["rows"]) == ["a", "b"]
+
+
+def test_correct_changes_nothing_without_a_receipt_or_the_switch_or_the_same_count(tmp_path, crm_db):
+    on = crm(crm_db, actions=["correct"], write_dsn=crm_db)
+    missing = run_job({"export_dir": str(tmp_path / "nope"), "sources": [on]}, CORRECT)
+    assert missing == {"matches": [], "error": "CRM: FileNotFoundError"}       # receipt failed: rolled back
+    assert run_job({"sources": [on]}, CORRECT)["error"] == "export_dir is not set in agent.toml"
+    for src in (crm(crm_db, actions=["erase"], write_dsn=crm_db), crm(crm_db, actions=["correct"]),
+                {**on, "type": "files"}):
+        assert not find.correct_enabled(src)
+    assert run_job({"export_dir": str(tmp_path), "sources": [crm(crm_db, actions=["erase"], write_dsn=crm_db)]},
+                   CORRECT)["error"] == "CRM: PermissionError"
+    changed = {**CORRECT, "locations": [{**CORRECT["locations"][0], "expected": 3}]}
+    assert run_job({"export_dir": str(tmp_path), "sources": [on]}, changed)["matches"] == []
+    assert notes() == ["a", "b", "c"]

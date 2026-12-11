@@ -25,7 +25,7 @@ from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
 from .connectors import CONNECTORS
 from .detect import detect, redact
-from .find import erase_enabled, run_job
+from .find import correct_enabled, erase_enabled, run_job
 
 MIN_RATIO = 0.05  # report a category when at least 5% of sampled values contain it
 MAX_FINDINGS = 5000  # the ingest contract's limit per system
@@ -61,7 +61,8 @@ def scan_source(src: dict) -> dict:
         for code, n in sorted(counts.items()):
             if n / len(samples) >= MIN_RATIO:
                 findings.append({"location": safe_location, "category": code, "matches": n, "sampled": len(samples)})
-    system = {"name": src["name"], "kind": kind, "connector": src["type"], "erase_enabled": erase_enabled(src)}
+    system = {"name": src["name"], "kind": kind, "connector": src["type"], "erase_enabled": erase_enabled(src),
+              "correct_enabled": correct_enabled(src)}
     if src.get("country"):
         system["country"] = src["country"]
     return {"system": system, "findings": findings[:MAX_FINDINGS]}

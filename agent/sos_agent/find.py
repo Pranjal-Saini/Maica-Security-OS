@@ -24,6 +24,14 @@ person's records at the matched locations and writes them to one file in the cli
     export_dir = "/srv/sos-exports"    # on the client's server; staff send the file to the person
 Only the counts, the file's SHA-256 and its size go back. The records never leave the network.
 
+Corrections (D78) are off unless switched on for a database source, separately from erasure:
+    actions = ["correct"]              # or ["erase", "correct"]; needs write_dsn and export_dir
+A 'correct' job comes only after a DPO approves what the person asked. It carries the new values
+('changes': kind of data -> value) and, per table, which column holds each kind ('set'). For each table,
+in one transaction, the agent counts again, reads the old values, changes them, and saves a receipt
+(old and new values, with each row's primary key) to export_dir before it commits. The receipt is how
+the client proves and can undo a correction; only its fingerprint goes back.
+
 Locations from the control plane are treated as untrusted: a SQL location must name a table and
 column that really exist (checked against the database's own catalogue, then quoted by SQLAlchemy),
 and a file location must resolve inside the configured folder.
@@ -51,6 +59,10 @@ def erase_enabled(src: dict) -> bool:
     kind = src.get("type")
     return (kind in ("postgres", "mysql") and bool(src.get("write_dsn"))) or kind == "files" \
         or (kind == "s3" and bool(src.get("write_profile")))
+
+
+def correct_enabled(src: dict) -> bool:
+    return "correct" in src.get("actions", []) and src.get("type") in ("postgres", "mysql") and bool(src.get("write_dsn"))
 
 
 def _line_match(who: tuple[str, str]):
@@ -155,6 +167,47 @@ def erase_sql(src: dict, who: tuple[str, str], locations: list[dict]) -> dict[st
                 if done != now:
                     raise RuntimeError("changed count differs from the re-count")   # rolls back
             out[loc["location"]] = (done, how)
+    finally:
+        eng.dispose()
+    return out
+
+
+def correct_sql(src: dict, who: tuple[str, str], locations: list[dict], changes: dict[str, str],
+                receipt) -> dict[str, tuple[int, str]]:
+    """Change the person's details, table by table. receipt(entries) must save the old values; it is
+    called inside each transaction, so a failed save changes nothing. Returns {location: (rows, "corrected")}."""
+    from sqlalchemy import MetaData, Table, create_engine, func, inspect, select
+
+    if not correct_enabled(src):
+        raise PermissionError("correction is not switched on for this source")
+    out, entries = {}, []
+    eng = create_engine(src["write_dsn"])
+    try:
+        insp = inspect(eng)
+        schemas = set(insp.get_schema_names()) - SYSTEM_SCHEMAS
+        for loc in locations:
+            if not (real := _real(insp, schemas, loc["location"])):
+                continue
+            schema, tname, cname = real
+            with eng.begin() as conn:
+                t = Table(tname, MetaData(), schema=schema, autoload_with=conn)
+                sets = {s["column"]: changes[s["category"]] for s in loc.get("set", [])
+                        if s["column"] in t.c and isinstance(changes.get(s["category"]), str)}
+                if not sets:
+                    continue
+                match = _sql_match(t.c[cname], who, eng.dialect.name)
+                now = conn.execute(select(func.count()).select_from(t).where(match)).scalar_one()
+                if now != loc["expected"] or not 0 < now <= MAX_ERASE:
+                    continue        # changed since the search, or too wide: leave it for a person
+                keys = [c.name for c in t.primary_key.columns]
+                old = conn.execute(select(*(t.c[k] for k in dict.fromkeys(keys + list(sets)))).where(match)).all()
+                done = conn.execute(t.update().where(match).values(sets)).rowcount
+                if done != now:
+                    raise RuntimeError("changed count differs from the re-count")   # rolls back
+                entries.append({"source": src["name"], "table": f"{schema}.{tname}", "matched_on": cname,
+                                "new": sets, "rows": [dict(r._mapping) for r in old]})
+                receipt(entries)            # saved before commit: no change without its receipt
+            out[loc["location"]] = (done, "corrected")
     finally:
         eng.dispose()
     return out
@@ -270,17 +323,22 @@ EXPORTERS = {"postgres": export_sql, "mysql": export_sql, "files": lines_files, 
 ERASERS = {"postgres": erase_sql, "mysql": erase_sql, "files": erase_files, "s3": erase_s3}
 
 
-def write_copy(cfg: dict, job_id: str, records: list[dict]) -> dict:
-    """Write the access copy into the client's export folder; return only its fingerprint and size."""
+def write_file(cfg: dict, name: str, job_id: str, content: dict) -> dict:
+    """Write an access copy or correction receipt into the client's export folder; return only its
+    fingerprint and size. The name is fixed (access-/correction-<job id>.json): no personal data in it."""
     folder = Path(cfg["export_dir"])
     if not folder.is_dir():
         raise FileNotFoundError("export_dir does not exist")
-    data = json.dumps({"request": job_id, "created_at": datetime.now(timezone.utc).isoformat(),
-                       "records": records}, default=str, ensure_ascii=False, indent=2).encode()
-    fd = os.open(folder / f"access-{job_id}.json", os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    data = json.dumps({"request": job_id, "created_at": datetime.now(timezone.utc).isoformat(), **content},
+                      default=str, ensure_ascii=False, indent=2).encode()
+    fd = os.open(folder / f"{name}-{job_id}.json", os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
     with os.fdopen(fd, "wb") as f:
         f.write(data)
     return {"sha256": hashlib.sha256(data).hexdigest(), "bytes": len(data)}
+
+
+def write_copy(cfg: dict, job_id: str, records: list[dict]) -> dict:
+    return write_file(cfg, "access", job_id, {"records": records})
 
 
 def run_job(cfg: dict, job: dict) -> dict:
@@ -289,9 +347,14 @@ def run_job(cfg: dict, job: dict) -> dict:
     if job.get("phone"):
         ids["phone"] = re.sub(r"\D", "", job["phone"])
     action = job.get("action", "find")
-    if action == "export" and not cfg.get("export_dir"):
+    if action in ("export", "correct") and not cfg.get("export_dir"):
         return {"matches": [], "error": "export_dir is not set in agent.toml"}
     matches, errors, copy = [], [], []
+    receipt = {"before": [], "now": [], "file": None}   # correction receipt: earlier sources, this source
+
+    def save_receipt(entries):     # rewritten after each table, inside that table's transaction
+        receipt["now"] = entries
+        receipt["file"] = write_file(cfg, "correction", job["id"], {"changes": receipt["before"] + entries})
     for src in cfg.get("sources", []):
         for kind, value in ids.items():
             locs = [x for x in job["locations"] if x["source"] == src["name"] and x.get("kind", "email") == kind]
@@ -299,7 +362,13 @@ def run_job(cfg: dict, job: dict) -> dict:
                 continue
             who, places, kinds, hows = (kind, value), [x["location"] for x in locs], {}, {}
             try:
-                if action == "erase":
+                if action == "correct":
+                    try:
+                        done = correct_sql(src, who, locs, job.get("changes", {}), save_receipt)
+                    finally:
+                        receipt["before"], receipt["now"] = receipt["before"] + receipt["now"], []
+                    counts = {loc: n for loc, (n, _) in done.items()}
+                elif action == "erase":
                     done = ERASERS[src["type"]](src, who, locs)
                     counts, hows = {loc: n for loc, (n, _) in done.items()}, {loc: h for loc, (_, h) in done.items()}
                 elif action == "export":
@@ -324,5 +393,7 @@ def run_job(cfg: dict, job: dict) -> dict:
         except OSError as e:
             errors.append(f"export_dir: {type(e).__name__}")
             result["matches"] = []      # nothing was handed over
+    if action == "correct" and receipt["file"]:
+        result["file"] = receipt["file"]
     result["error"] = "; ".join(errors)[:200] or None
     return result

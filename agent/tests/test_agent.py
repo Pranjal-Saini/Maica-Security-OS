@@ -118,7 +118,7 @@ def test_postgres_source():
         c.cursor().executemany(f"insert into customers ({COLS}) values (%s, %s, %s, %s, %s, %s, %s, %s)", ROWS)
     payload = scan_source({"name": "CRM", "type": "postgres", "dsn": f"{PG}/agent_test", "country": "IN"})
     assert payload["system"] == {"name": "CRM", "kind": "database", "country": "IN", "connector": "postgres",
-                                 "erase_enabled": False}   # yes/no only; the write login never leaves
+                                 "erase_enabled": False, "correct_enabled": False}   # yes/no only; the write login never leaves
     assert_found(payload, "public.customers.")
     assert_no_canaries(payload)
 

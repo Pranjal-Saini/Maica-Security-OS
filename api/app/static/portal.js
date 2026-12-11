@@ -5,7 +5,10 @@
     headers: { "content-type": "application/json" }, ...opts,
   }).then(async (r) => {
     const body = await r.json().catch(() => ({}));
-    if (!r.ok) throw new Error(typeof body.detail === "string" ? body.detail : "Something went wrong, please try again.");
+    if (!r.ok) {
+      const d = body.detail, first = Array.isArray(d) && d[0] && d[0].msg;
+      throw new Error(typeof d === "string" ? d : first ? first.replace(/^Value error, /, "") : "Something went wrong, please try again.");
+    }
     return body;
   });
   const $ = (id) => document.getElementById(id);
@@ -33,13 +36,23 @@
     box.append(link);
   }
 
+  const showFix = () => { $("fix").hidden = $("kind").value !== "correction"; };
+  $("kind").addEventListener("change", showFix);
+  showFix();
+
   let pending = null;
   $("request").addEventListener("submit", async (ev) => {
     ev.preventDefault();
     $("error").textContent = "";
     try {
+      const kind = $("kind").value, corrections = {};
+      if (kind === "correction") {
+        for (const [code, id] of [["PERSON", "fix-name"], ["EMAIL_ADDRESS", "fix-email"], ["IN_MOBILE", "fix-phone"]]) {
+          if ($(id).value.trim()) corrections[code] = $(id).value;
+        }
+      }
       pending = await api("/requests", { method: "POST", body: JSON.stringify({
-        kind: $("kind").value, email: $("email").value, details: $("details").value }) });
+        kind, email: $("email").value, details: $("details").value, corrections }) });
       $("request").hidden = true;
       $("verify").hidden = false;
     } catch (e) { fail(e); }

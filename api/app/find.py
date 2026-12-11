@@ -14,6 +14,14 @@ Matching by mobile number: an Owner or DPO can add the requester's phone to a ca
 their identity (the email code doesn't prove the phone). Searches then also cover the places where
 the agent found mobile numbers; each location in a job says which identifier it matches ('kind').
 
+Corrections (D78): the person says on the request form which detail is wrong (name, email address or
+mobile number) and the right value. When a DPO approves, each agent whose database has correction switched
+on gets a 'correct' job: for each table where the search found the person, the one column the scan found
+holding that kind of data ('set'), plus the new values (encrypted, wiped when the job ends). A table where
+the scan found two or more such columns (first and last name, say) is ambiguous, so that whole system is
+left for a person. The agent writes a receipt with the old values to its export folder; only the
+receipt's fingerprint comes here.
+
 Agent side: sos_agent jobs (agent/sos_agent/find.py).
 """
 import json
@@ -68,7 +76,7 @@ def case_find(c, case_id) -> dict:
     jobs = c.execute("select j.id, j.action, a.name as agent, j.status, j.error, j.created_at, j.done_at,"
                      " j.file_sha256, j.file_bytes from find_jobs j"
                      " join agents a on a.id = j.agent_id where j.case_id = %s order by j.created_at", (case_id,)).fetchall()
-    matches = c.execute("select m.system_id, s.name as system, s.erase_enabled, j.action, m.location, m.id_kind,"
+    matches = c.execute("select m.system_id, s.name as system, s.erase_enabled, s.correct_enabled, j.action, m.location, m.id_kind,"
                         " m.matches, m.categories, m.how, m.found_at"
                         " from case_matches m join systems s on s.id = m.system_id join find_jobs j on j.id = m.job_id"
                         " where m.case_id = %s order by j.action, s.name, m.location", (case_id,)).fetchall()
@@ -99,7 +107,30 @@ def mark_ready(c, tenant_id: str, case_id) -> None:
 
 MAX_ERASE = 100   # per location; the agent refuses more, in case the match is wider than one person
 MAX_EXPORT = 1000  # per location for access copies; the agent leaves wider matches to a person
-FOLLOW_UP = {"erase": ("erasure", MAX_ERASE, "an erasure"), "export": ("access", MAX_EXPORT, "a copy")}
+FOLLOW_UP = {"erase": ("erasure", MAX_ERASE, "an erasure"), "export": ("access", MAX_EXPORT, "a copy"),
+             "correct": ("correction", MAX_ERASE, "a correction")}
+SWITCH = {"erase": "s.erase_enabled", "export": "true", "correct": "s.correct_enabled"}   # constants, not input
+CORRECTABLE = ("PERSON", "EMAIL_ADDRESS", "IN_MOBILE")
+NAME = re.compile(r"[^\d\x00-\x1f\x7f<>{}\[\]\\/;=@\"`|$%^*_~#&+?!:]{1,100}")
+EMAIL = re.compile(r"[^@\s]+@[^@\s]+\.[^@\s]+")
+
+
+def clean_correction(code: str, value: str) -> str:
+    """The new value in a safe, normal form, or ValueError. It will be written into the client's database."""
+    value = " ".join(value.split())
+    if code == "PERSON" and NAME.fullmatch(value) and any(ch.isalpha() for ch in value):
+        return value
+    if code == "EMAIL_ADDRESS" and len(value) <= 254 and EMAIL.fullmatch(value):
+        return value.lower()
+    if code == "IN_MOBILE":
+        return normalise_phone(value)
+    raise ValueError(f"That doesn't look like a valid {CATEGORIES[code][0].lower()}.")
+
+
+@router.post("/cases/{case_id}/correct")
+def approve_correction(case_id: UUID, user: User = Depends(require(OWNER, DPO))):
+    """The DPO's approval of the corrections the person asked for (see correction_plan)."""
+    return _follow_up(case_id, user, "correct")
 
 
 @router.post("/cases/{case_id}/erase")
@@ -119,7 +150,8 @@ def prepare_copy(case_id: UUID, user: User = Depends(require(OWNER, DPO))):
 def _follow_up(case_id: UUID, user: User, action: str) -> dict:
     kind, limit, what = FOLLOW_UP[action]
     with tenant_tx(user) as c:
-        case = c.execute("select id, kind, requester_enc, phone_enc from cases where id = %s and status = 'open' for update",
+        case = c.execute("select id, kind, requester_enc, phone_enc, corrections_enc from cases"
+                         " where id = %s and status = 'open' for update",
                          (case_id,)).fetchone()
         if not case:
             raise HTTPException(404, "no such open case")
@@ -128,29 +160,94 @@ def _follow_up(case_id: UUID, user: User, action: str) -> dict:
         if c.execute("select 1 from find_jobs where case_id = %s and action = %s and status in ('pending', 'claimed')",
                      (case_id, action)).fetchone():
             raise HTTPException(409, f"{what} is already waiting for the agent")
-        rows = c.execute(
-            "select j.agent_id, jsonb_agg(jsonb_build_object('source', s.source, 'location', m.location,"
-            " 'kind', m.id_kind, 'expected', m.matches) order by s.source, m.location, m.id_kind) as locations"
-            " from case_matches m join find_jobs j on j.id = m.job_id join systems s on s.id = m.system_id"
-            " join agents a on a.id = j.agent_id"
-            " join case_tasks t on t.case_id = m.case_id and t.system_id = s.id and t.status = 'open'"
-            " where m.case_id = %s and m.matches between 1 and %s and (s.erase_enabled or %s = 'export')"
-            " and a.revoked_at is null"
-            " and j.id = (select id from find_jobs l where l.case_id = m.case_id and l.agent_id = j.agent_id"
-            "             and l.action = 'find' and l.status = 'done' order by l.done_at desc limit 1)"
-            " group by j.agent_id", (case_id, limit, action)).fetchall()
-        if not rows:
-            raise HTTPException(409, "nothing the agent can erase: no matches on systems with erasure switched on"
-                                if action == "erase" else "nothing to copy: the search found no records on open tasks")
+        rows, by_hand, changes = _targets(c, case_id, action, limit), [], None
         if action == "erase":
             _add_blank_columns(c, rows)
+        if action == "correct":
+            if not case["corrections_enc"]:
+                raise HTTPException(409, "the person didn't say which details to correct: correct them by hand")
+            changes = crypto.decrypt(user.tenant_id, case["corrections_enc"])
+            rows, by_hand = _add_set_columns(c, rows, list(json.loads(changes)))
+        if not rows:
+            raise HTTPException(409, {
+                "erase": "nothing the agent can erase: no matches on systems with erasure switched on",
+                "export": "nothing to copy: the search found no records on open tasks",
+                "correct": "nothing the agent can correct: no matches on databases with correction switched on"
+                           + (f" (fix by hand: {', '.join(by_hand)})" if by_hand else "")}[action])
         email = crypto.decrypt(user.tenant_id, case["requester_enc"])
         for r in rows:
-            c.execute("insert into find_jobs (case_id, agent_id, action, identifier_enc, phone_enc, locations)"
-                      " values (%s, %s, %s, %s, %s, %s)",
+            c.execute("insert into find_jobs (case_id, agent_id, action, identifier_enc, phone_enc, changes_enc, locations)"
+                      " values (%s, %s, %s, %s, %s, %s, %s)",
                       (case_id, r["agent_id"], action, crypto.encrypt(user.tenant_id, email.strip().lower()),
-                       case["phone_enc"], json.dumps(r["locations"])))
-    return {"jobs": len(rows), "locations": sum(len(r["locations"]) for r in rows)}
+                       case["phone_enc"], changes and crypto.encrypt(user.tenant_id, changes), json.dumps(r["locations"])))
+    return {"jobs": len(rows), "locations": sum(len(r["locations"]) for r in rows)} \
+        | ({"by_hand": by_hand} if action == "correct" else {})
+
+
+def _targets(c, case_id, action: str, limit: int) -> list[dict]:
+    """Per agent, the locations where its latest search found the person, on open tasks of systems
+    where this action is switched on."""
+    return c.execute(
+        "select j.agent_id, jsonb_agg(jsonb_build_object('source', s.source, 'location', m.location,"
+        " 'kind', m.id_kind, 'expected', m.matches) order by s.source, m.location, m.id_kind) as locations"
+        " from case_matches m join find_jobs j on j.id = m.job_id join systems s on s.id = m.system_id"
+        " join agents a on a.id = j.agent_id"
+        " join case_tasks t on t.case_id = m.case_id and t.system_id = s.id and t.status = 'open'"
+        f" where m.case_id = %s and m.matches between 1 and %s and {SWITCH[action]}"
+        " and a.revoked_at is null"
+        " and j.id = (select id from find_jobs l where l.case_id = m.case_id and l.agent_id = j.agent_id"
+        "             and l.action = 'find' and l.status = 'done' order by l.done_at desc limit 1)"
+        " group by j.agent_id", (case_id, limit)).fetchall()
+
+
+def _personal_columns(c, agent_ids) -> dict[tuple, dict[str, set]]:
+    """(source, table) -> {column: detector codes the scan found there}, databases only."""
+    out: dict[tuple, dict[str, set]] = {}
+    for f in c.execute("select s.source, f.location, d.code from findings f join systems s on s.id = f.system_id"
+                       " join data_categories d on d.id = f.data_category_id"
+                       " where s.agent_id = any(%s) and s.connector in ('postgres', 'mysql')", (agent_ids,)).fetchall():
+        tbl, _, col = f["location"].rpartition(".")
+        out.setdefault((f["source"], tbl), {}).setdefault(col, set()).add(f["code"])
+    return out
+
+
+def _add_set_columns(c, rows, codes: list[str]) -> tuple[list[dict], list[str]]:
+    """Give each matched table the column to change for each kind of detail asked ('set'). One location
+    per table (the first). A system with a table holding two columns of one kind is left for a person."""
+    personal, by_hand, kept = _personal_columns(c, [r["agent_id"] for r in rows]), [], []
+    for r in rows:
+        locs, seen, unclear = [], set(), set()
+        for loc in r["locations"]:
+            table = loc["location"].rpartition(".")[0]
+            if (loc["source"], table) in seen:
+                continue
+            seen.add((loc["source"], table))
+            cols = personal.get((loc["source"], table), {})
+            sets = []
+            for code in codes:
+                hits = sorted(col for col, found in cols.items() if code in found)
+                if len(hits) > 1:
+                    unclear.add(loc["source"])
+                elif hits:
+                    sets.append({"column": hits[0], "category": code})
+            if sets:
+                locs.append(loc | {"set": sets})
+        by_hand += sorted(unclear)
+        if locs := [x for x in locs if x["source"] not in unclear]:
+            kept.append(r | {"locations": locs})
+    return kept, by_hand
+
+
+def correction_plan(c, tenant_id: str, case_id) -> dict:
+    """What the agent would change if the DPO approved now: table and column per detail. No values."""
+    case = c.execute("select corrections_enc from cases where id = %s and status = 'open'", (case_id,)).fetchone()
+    if not case or not case["corrections_enc"]:
+        return {"changes": [], "by_hand": []}
+    codes = list(json.loads(crypto.decrypt(tenant_id, case["corrections_enc"])))
+    rows, by_hand = _add_set_columns(c, _targets(c, case_id, "correct", MAX_ERASE), codes)
+    return {"changes": [{"source": x["source"], "table": x["location"].rpartition(".")[0], "column": s["column"],
+                         "what": CATEGORIES[s["category"]][0]} for r in rows for x in r["locations"] for s in x["set"]],
+            "by_hand": by_hand}
 
 
 def _add_blank_columns(c, rows) -> None:
@@ -218,14 +315,15 @@ async def claim(request: Request):
 def _claim(agent: User) -> list[dict]:
     agent_id = agent.sub.removeprefix("agent:")
     with tenant_tx(agent) as c:
-        c.execute("update find_jobs set status = 'expired', identifier_enc = null, phone_enc = null"
+        c.execute("update find_jobs set status = 'expired', identifier_enc = null, phone_enc = null, changes_enc = null"
                   " where agent_id = %s and status in ('pending', 'claimed') and expires_at < now()", (agent_id,))
         rows = c.execute(
             "update find_jobs set status = 'claimed', claimed_at = now() where agent_id = %s and ("
             f" status = 'pending' or (status = 'claimed' and claimed_at < now() - interval '{CLAIM_TIMEOUT}'))"
-            " returning id, action, identifier_enc, phone_enc, locations", (agent_id,)).fetchall()
+            " returning id, action, identifier_enc, phone_enc, changes_enc, locations", (agent_id,)).fetchall()
     return [{"id": r["id"], "action": r["action"], "email": crypto.decrypt(agent.tenant_id, r["identifier_enc"]),
              **({"phone": crypto.decrypt(agent.tenant_id, r["phone_enc"])} if r["phone_enc"] else {}),
+             **({"changes": json.loads(crypto.decrypt(agent.tenant_id, r["changes_enc"]))} if r["changes_enc"] else {}),
              "locations": r["locations"]} for r in rows]
 
 
@@ -245,7 +343,7 @@ class MatchIn(Strict):
         return v
 
 
-class FileIn(Strict):   # the access copy stays on the client's server; only its fingerprint comes here
+class FileIn(Strict):   # an access copy or correction receipt stays on the client's server; only its fingerprint comes here
     sha256: Annotated[str, Field(pattern=r"^[0-9a-f]{64}$")]
     bytes: Annotated[int, Field(ge=1, le=10_000_000_000)]
 
@@ -274,8 +372,8 @@ def _result(agent: User, job_id: UUID, res: ResultIn) -> dict:
                         " and status = 'claimed' for update", (job_id, agent_id)).fetchone()
         if not job:
             raise HTTPException(409, "no claimed job with that id for this agent")
-        if res.file and job["action"] != "export":
-            raise HTTPException(422, "only an access copy has a file")
+        if res.file and job["action"] not in ("export", "correct"):
+            raise HTTPException(422, "only an access copy or a correction receipt is a file")
         asked = {_key(loc["source"], loc) for loc in job["locations"]}
         systems = {r["source"]: r["id"] for r in c.execute(
             "select id, source from systems where agent_id = %s", (agent_id,)).fetchall()}
@@ -288,7 +386,8 @@ def _result(agent: User, job_id: UUID, res: ResultIn) -> dict:
                       " values (%s, %s, %s, %s, %s, %s, %s, %s)",
                       (job["case_id"], job_id, systems[m.source], m.location, m.kind, m.count, sorted(set(m.categories)),
                        m.how))
-        c.execute("update find_jobs set status = 'done', done_at = now(), identifier_enc = null, phone_enc = null, error = %s,"
+        c.execute("update find_jobs set status = 'done', done_at = now(), identifier_enc = null, phone_enc = null,"
+                  " changes_enc = null, error = %s,"
                   " file_sha256 = %s, file_bytes = %s where id = %s",
                   (res.error, res.file and res.file.sha256, res.file and res.file.bytes, job_id))
         job["file"] = res.file
@@ -331,6 +430,15 @@ def _settle_tasks(c, agent_id: str, job: dict, got: dict, systems: dict) -> None
             else:
                 status, note = "open", ("The copy could not be prepared here (the records changed since the search,"
                                         " or the agent hit an error): please collect them by hand.")
+        elif job["action"] == "correct":
+            if finished and job["file"] and all(n == x["expected"] for x, n in answered):
+                cols = ", ".join(sorted({f"{x['location'].rpartition('.')[0]}.{s['column']}" for x in locs for s in x["set"]}))
+                status, note = "done", (f"Corrected {total} records automatically ({cols}). The old values are in"
+                                        f" correction-{job['id']}.json in the agent's export folder"
+                                        f" (SHA-256 {job['file'].sha256[:12]}…).")
+            else:
+                status, note = "open", ("The automatic correction did not finish here (the records changed since the"
+                                        " search, or the agent hit an error): please check by hand.")
         else:
             blanked = [x for x, _ in answered if job["hows"].get(_key(source, x)) == "anonymised"]
             if finished and all(n == x["expected"] for x, n in answered) and blanked:
