@@ -9,6 +9,8 @@ aliases: [Home, Map of content]
 
 Entry point to the vault. Agent rules and the condensed brief are in [CLAUDE.md](CLAUDE.md); everything else lives here.
 
+Picking up the work? Start with the [Handoff](handoff.md): current state, how to run and test, traps, and what to do next.
+
 ## Product
 - [Product vision](product/product-vision.md): what Security OS is, who buys it, how the idea evolved.
 - [Modules and phases](product/modules-and-phases.md): every module, its group and its phase.
