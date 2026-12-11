@@ -69,7 +69,11 @@ How it runs:
 4. For each place, in its own database transaction, it counts again. It deletes only if the number is the same and no more than 100. Otherwise it touches nothing.
 5. It reports how many records it deleted. The task closes itself if everything matched.
 
-At each scan the agent tells us whether erasure is switched on (`erase_enabled`, yes or no). The write login never leaves the client's network. Files and S3 can't be erased by the agent yet.
+At each scan the agent tells us whether erasure is switched on (`erase_enabled`, yes or no). The write login never leaves the client's network.
+
+**When a row can't be deleted** because other records point at it (an order pointing at a customer), the agent blanks the personal columns of that row instead. "Personal columns" means the columns of that table where the scan found personal data; the job lists them. It only does this if every one of those columns, including the one that matched, is allowed to be empty. Otherwise it changes nothing. The task stays open so a person can check the rest of the row ([D75](../plan/decision-log.md)).
+
+**Files and S3** can be erased too. The agent removes the person's lines and writes the rest back, keeping no copy. Switch it on with `actions = ["erase"]` and a folder the agent can write (files), or `write_profile = "<AWS profile>"` with a separate profile allowed to write (S3). If the S3 bucket keeps old versions, the client must delete those too.
 
 ## Copies for access requests
 For an access request, a DPO or Owner clicks *Prepare copy* ([D73](../plan/decision-log.md)). The agent gets an `export` job for the places where the search found the person. It reads the whole matching rows (database) or lines (files, S3) with the read-only login and writes them to one file in a folder on the client's own server:
@@ -82,6 +86,6 @@ The file is `access-<job id>.json`, readable only by the agent's user. Only the 
 See [Dev setup](../build/dev-setup.md#scanner-agent). In production it ships as a Docker image (`agent/Dockerfile`): non-root (uid 10001), read-only filesystem, a state volume for the key, credentials passed as `${ENV}` references in the config, and a scan every 24 hours by default. The Integrations screen prints the `docker run` command and a starter `agent.toml` next to each new registration token; the image was checked running read-only as uid 10001 against a mounted folder.
 
 ## Not yet
-PDFs and Office files (Apache Tika), images, audio and video (Phase 2), MongoDB and SharePoint connectors, pulling scan jobs from the control plane (find, erase and export jobs exist; matching by phone or other ids does not), erasure in files and S3, anonymising instead of deleting, random sampling, Cosign-signed images, and key storage in an OS keyring or Vault.
+PDFs and Office files (Apache Tika), images, audio and video (Phase 2), MongoDB and SharePoint connectors, pulling scan jobs from the control plane (find, erase and export jobs exist; matching by phone or other ids does not), random sampling, Cosign-signed images, and key storage in an OS keyring or Vault.
 
 Related: [Compliance graph schema](compliance-graph-schema.md), [PII detection at scale](../research/pii-detection-at-scale.md), [Open-source repos to study](../research/open-source-repos.md), [Build log: Week 2 data map](../build/2026-12-06-week2-data-map.md)

@@ -9,7 +9,12 @@ phone matches on its digits alone, with or without a 0 or 91 prefix and spaces o
 
 Erasure (D72) is off unless the client switches it on for a source, in agent.toml:
     actions = ["erase"]
-    write_dsn = "${CRM_WRITE_DSN}"     # a separate login allowed to delete; the scan login stays read-only
+    write_dsn = "${CRM_WRITE_DSN}"     # databases: a separate login allowed to delete; scans stay read-only
+    write_profile = "sos-erase"        # S3: a separate AWS profile allowed to write the bucket
+Files need only actions = ["erase"] plus a folder the agent can write (mount it read-write).
+When other records depend on a database row, so it can't be deleted, the agent blanks (sets to NULL)
+the columns the job lists as personal ('blank') instead, if all of them allow it (D75). In files and
+S3 it removes the person's lines and writes the rest back; it keeps no copy.
 The control plane sends an 'erase' job only after a DPO approves it, listing each location and how many
 records the search found there. For each location, in its own transaction, the agent counts again and
 deletes only if the count is unchanged and at most MAX_ERASE; otherwise it changes nothing.
@@ -27,6 +32,7 @@ import hashlib
 import json
 import os
 import re
+import shutil
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -40,7 +46,11 @@ SAMPLE_ROWS = 20   # of the person's rows per location, checked for which kinds 
 
 
 def erase_enabled(src: dict) -> bool:
-    return src.get("type") in ("postgres", "mysql") and "erase" in src.get("actions", []) and bool(src.get("write_dsn"))
+    if "erase" not in src.get("actions", []):
+        return False
+    kind = src.get("type")
+    return (kind in ("postgres", "mysql") and bool(src.get("write_dsn"))) or kind == "files" \
+        or (kind == "s3" and bool(src.get("write_profile")))
 
 
 def _line_match(who: tuple[str, str]):
@@ -109,10 +119,12 @@ def find_sql(src: dict, who: tuple[str, str], locations: list[str]) -> dict[str,
     return out
 
 
-def erase_sql(src: dict, who: tuple[str, str], locations: list[dict]) -> dict[str, int]:
-    """Delete the person's rows, location by location. Returns {location: rows deleted} for the locations
+def erase_sql(src: dict, who: tuple[str, str], locations: list[dict]) -> dict[str, tuple[int, str]]:
+    """Delete the person's rows, location by location; where other rows depend on them, blank their
+    personal columns instead. Returns {location: (rows, "deleted" or "anonymised")} for the locations
     where the re-count matched; a location left out of the result was not touched."""
-    from sqlalchemy import column, create_engine, delete, func, inspect, select, table
+    from sqlalchemy import column, create_engine, delete, func, inspect, select, table, update
+    from sqlalchemy.exc import IntegrityError
 
     if not erase_enabled(src):
         raise PermissionError("erasure is not switched on for this source")
@@ -130,10 +142,19 @@ def erase_sql(src: dict, who: tuple[str, str], locations: list[dict]) -> dict[st
                 now = conn.execute(select(func.count()).select_from(t).where(match)).scalar_one()
                 if now != loc["expected"] or not 0 < now <= MAX_ERASE:
                     continue        # changed since the search, or too wide: leave it for a person
-                deleted = conn.execute(delete(t).where(match)).rowcount
-                if deleted != now:
-                    raise RuntimeError("deleted count differs from the re-count")   # rolls back
-            out[loc["location"]] = deleted
+                try:
+                    with conn.begin_nested():
+                        done, how = conn.execute(delete(t).where(match)).rowcount, "deleted"
+                except IntegrityError:   # other rows point at these: blank the personal columns instead
+                    cols = {c["name"]: c["nullable"] for c in insp.get_columns(tname, schema=schema)}
+                    blank = [c for c in loc.get("blank", []) if c in cols]
+                    if cname not in blank or not all(cols[c] for c in blank):
+                        continue    # can't blank them all (or the matched one): leave it for a person
+                    t = table(tname, *(column(c) for c in blank), schema=schema)
+                    done, how = conn.execute(update(t).where(match).values({c: None for c in blank})).rowcount, "anonymised"
+                if done != now:
+                    raise RuntimeError("changed count differs from the re-count")   # rolls back
+            out[loc["location"]] = (done, how)
     finally:
         eng.dispose()
     return out
@@ -197,8 +218,56 @@ def find_s3(src: dict, who: tuple[str, str], locations: list[str]) -> dict[str, 
     return {k: (len(v), _kinds(v[:SAMPLE_ROWS])) for k, v in lines_s3(src, who, locations).items()}
 
 
+def _without_lines(data: bytes, who: tuple[str, str], expected: int):
+    """The content without the person's lines, or None if the count differs from the search or is too wide."""
+    hit = _line_match(who)
+    lines = data.splitlines(keepends=True)
+    keep = [ln for ln in lines if not hit(ln.decode("utf-8", errors="ignore"))]
+    n = len(lines) - len(keep)
+    return (b"".join(keep), n) if n == expected and 0 < n <= MAX_ERASE else None
+
+
+def erase_files(src: dict, who: tuple[str, str], locations: list[dict]) -> dict[str, tuple[int, str]]:
+    if not erase_enabled(src):
+        raise PermissionError("erasure is not switched on for this source")
+    root, out = Path(src["path"]).resolve(), {}
+    for loc in locations:
+        p = (root / loc["location"]).resolve()
+        if not p.is_relative_to(root) or not p.is_file() or p.stat().st_size > MAX_FILE_BYTES:
+            continue
+        if not (new := _without_lines(p.read_bytes(), who, loc["expected"])):
+            continue
+        tmp = p.with_name(p.name + ".sos-tmp")
+        tmp.write_bytes(new[0])
+        shutil.copymode(p, tmp)
+        os.replace(tmp, p)          # all of it or nothing; no copy of the old file is kept
+        out[loc["location"]] = (new[1], "deleted")
+    return out
+
+
+def erase_s3(src: dict, who: tuple[str, str], locations: list[dict]) -> dict[str, tuple[int, str]]:
+    """Note: a bucket with versioning keeps old versions; the client must remove those (runbook)."""
+    import boto3
+
+    if not erase_enabled(src):
+        raise PermissionError("erasure is not switched on for this source")
+    s3 = boto3.Session(profile_name=src["write_profile"]).client("s3", region_name=src.get("region"))
+    out = {}
+    for loc in locations:
+        key = loc["location"]
+        if not key.startswith(src.get("prefix", "")):
+            continue
+        obj = s3.get_object(Bucket=src["bucket"], Key=key)
+        if obj["ContentLength"] > MAX_FILE_BYTES or not (new := _without_lines(obj["Body"].read(), who, loc["expected"])):
+            continue
+        s3.put_object(Bucket=src["bucket"], Key=key, Body=new[0])
+        out[key] = (new[1], "deleted")
+    return out
+
+
 FINDERS = {"postgres": find_sql, "mysql": find_sql, "files": find_files, "s3": find_s3}
 EXPORTERS = {"postgres": export_sql, "mysql": export_sql, "files": lines_files, "s3": lines_s3}
+ERASERS = {"postgres": erase_sql, "mysql": erase_sql, "files": erase_files, "s3": erase_s3}
 
 
 def write_copy(cfg: dict, job_id: str, records: list[dict]) -> dict:
@@ -228,10 +297,11 @@ def run_job(cfg: dict, job: dict) -> dict:
             locs = [x for x in job["locations"] if x["source"] == src["name"] and x.get("kind", "email") == kind]
             if not locs:
                 continue
-            who, places, kinds = (kind, value), [x["location"] for x in locs], {}
+            who, places, kinds, hows = (kind, value), [x["location"] for x in locs], {}, {}
             try:
                 if action == "erase":
-                    counts = erase_sql(src, who, locs)
+                    done = ERASERS[src["type"]](src, who, locs)
+                    counts, hows = {loc: n for loc, (n, _) in done.items()}, {loc: h for loc, (_, h) in done.items()}
                 elif action == "export":
                     found = EXPORTERS[src["type"]](src, who, places)
                     found = {loc: recs for loc, recs in found.items() if len(recs) <= MAX_EXPORT}  # too wide: a person checks
@@ -245,7 +315,8 @@ def run_job(cfg: dict, job: dict) -> dict:
                 errors.append(f"{src['name']}: {type(e).__name__}")
                 continue
             matches += [{"source": src["name"], "location": loc, "kind": kind, "count": n,
-                         **({"categories": kinds[loc]} if loc in kinds else {})} for loc, n in counts.items()]
+                         **({"categories": kinds[loc]} if loc in kinds else {}),
+                         **({"how": hows[loc]} if loc in hows else {})} for loc, n in counts.items()]
     result = {"matches": matches, "error": None}
     if action == "export":
         try:

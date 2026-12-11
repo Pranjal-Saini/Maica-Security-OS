@@ -69,7 +69,7 @@ def case_find(c, case_id) -> dict:
                      " j.file_sha256, j.file_bytes from find_jobs j"
                      " join agents a on a.id = j.agent_id where j.case_id = %s order by j.created_at", (case_id,)).fetchall()
     matches = c.execute("select m.system_id, s.name as system, s.erase_enabled, j.action, m.location, m.id_kind,"
-                        " m.matches, m.categories, m.found_at"
+                        " m.matches, m.categories, m.how, m.found_at"
                         " from case_matches m join systems s on s.id = m.system_id join find_jobs j on j.id = m.job_id"
                         " where m.case_id = %s order by j.action, s.name, m.location", (case_id,)).fetchall()
     for m in matches:
@@ -142,6 +142,8 @@ def _follow_up(case_id: UUID, user: User, action: str) -> dict:
         if not rows:
             raise HTTPException(409, "nothing the agent can erase: no matches on systems with erasure switched on"
                                 if action == "erase" else "nothing to copy: the search found no records on open tasks")
+        if action == "erase":
+            _add_blank_columns(c, rows)
         email = crypto.decrypt(user.tenant_id, case["requester_enc"])
         for r in rows:
             c.execute("insert into find_jobs (case_id, agent_id, action, identifier_enc, phone_enc, locations)"
@@ -149,6 +151,21 @@ def _follow_up(case_id: UUID, user: User, action: str) -> dict:
                       (case_id, r["agent_id"], action, crypto.encrypt(user.tenant_id, email.strip().lower()),
                        case["phone_enc"], json.dumps(r["locations"])))
     return {"jobs": len(rows), "locations": sum(len(r["locations"]) for r in rows)}
+
+
+def _add_blank_columns(c, rows) -> None:
+    """For each database location, the columns of the same table where the agent found personal data.
+    If the rows can't be deleted (other rows depend on them), the agent blanks these instead (D75)."""
+    personal: dict[tuple, set] = {}
+    for f in c.execute("select s.source, f.location from findings f join systems s on s.id = f.system_id"
+                       " where s.agent_id = any(%s) and s.connector in ('postgres', 'mysql')",
+                       ([r["agent_id"] for r in rows],)).fetchall():
+        tbl, _, col = f["location"].rpartition(".")
+        personal.setdefault((f["source"], tbl), set()).add(col)
+    for r in rows:
+        for loc in r["locations"]:
+            if cols := personal.get((loc["source"], loc["location"].rpartition(".")[0])):
+                loc["blank"] = sorted(cols)
 
 
 @router.post("/cases/{case_id}/find")
@@ -216,6 +233,7 @@ class MatchIn(Strict):
     source: Annotated[str, Field(min_length=1, max_length=200)]
     location: Annotated[str, Field(min_length=1, max_length=500)]
     kind: Literal["email", "phone"] = "email"   # which identifier matched here
+    how: Literal["deleted", "anonymised"] | None = None   # erase jobs only
     count: Annotated[int, Field(ge=0, le=100_000_000)]
     categories: Annotated[list[Category], Field(max_length=len(CATEGORIES))] = []   # kinds of data with the person
 
@@ -264,14 +282,18 @@ def _result(agent: User, job_id: UUID, res: ResultIn) -> dict:
         for m in res.matches:
             if (m.source, m.location, m.kind) not in asked:   # answers only what was asked
                 raise HTTPException(422, "match for a location that was not in the job")
-            c.execute("insert into case_matches (case_id, job_id, system_id, location, id_kind, matches, categories)"
-                      " values (%s, %s, %s, %s, %s, %s, %s)",
-                      (job["case_id"], job_id, systems[m.source], m.location, m.kind, m.count, sorted(set(m.categories))))
+            if m.how and job["action"] != "erase":
+                raise HTTPException(422, "only an erasure says how it erased")
+            c.execute("insert into case_matches (case_id, job_id, system_id, location, id_kind, matches, categories, how)"
+                      " values (%s, %s, %s, %s, %s, %s, %s, %s)",
+                      (job["case_id"], job_id, systems[m.source], m.location, m.kind, m.count, sorted(set(m.categories)),
+                       m.how))
         c.execute("update find_jobs set status = 'done', done_at = now(), identifier_enc = null, phone_enc = null, error = %s,"
                   " file_sha256 = %s, file_bytes = %s where id = %s",
                   (res.error, res.file and res.file.sha256, res.file and res.file.bytes, job_id))
         job["file"] = res.file
         job["kinds"] = {(m.source, m.location, m.kind): m.categories for m in res.matches}
+        job["hows"] = {(m.source, m.location, m.kind): m.how for m in res.matches}
         _settle_tasks(c, agent_id, job, {(m.source, m.location, m.kind): m.count for m in res.matches}, systems)
         mark_ready(c, agent.tenant_id, job["case_id"])
     return {"matches": len(res.matches)}
@@ -310,7 +332,13 @@ def _settle_tasks(c, agent_id: str, job: dict, got: dict, systems: dict) -> None
                 status, note = "open", ("The copy could not be prepared here (the records changed since the search,"
                                         " or the agent hit an error): please collect them by hand.")
         else:
-            if finished and all(n == x["expected"] for x, n in answered):
+            blanked = [x for x, _ in answered if job["hows"].get(_key(source, x)) == "anonymised"]
+            if finished and all(n == x["expected"] for x, n in answered) and blanked:
+                cols = sorted({col for x in blanked for col in x.get("blank", [])})
+                status, note = "open", (f"Erased {total} records automatically in: {where}. Some couldn't be deleted"
+                                        f" because other records depend on them, so their personal fields were blanked"
+                                        f" ({', '.join(cols)}). Check the rest of those rows by hand, then mark done.")
+            elif finished and all(n == x["expected"] for x, n in answered):
                 status, note = "done", f"Erased {total} records automatically in: {where}."
             else:
                 status, note = "open", ("The automatic erasure did not finish here (the records changed since the"

@@ -76,7 +76,8 @@ def test_erase_deletes_exactly_the_matched_rows(crm_db):
     job = {"id": "e1", "action": "erase", "email": EMAIL,
            "locations": [{"source": "CRM", "location": "public.customers.email", "expected": 2}]}
     result = run_job({"sources": [src]}, job)
-    assert result == {"matches": [{"source": "CRM", "location": "public.customers.email", "kind": "email", "count": 2}],
+    assert result == {"matches": [{"source": "CRM", "location": "public.customers.email", "kind": "email", "count": 2,
+                                   "how": "deleted"}],
                       "error": None}
     assert rows() == ["someone@example.in"]
 
@@ -99,7 +100,8 @@ def test_erase_is_off_unless_switched_on(crm_db):
         assert not erase_enabled(src)
         result = run_job({"sources": [src]}, job)
         assert result == {"matches": [], "error": "CRM: PermissionError"}
-    assert not erase_enabled({"type": "files", "path": ".", "actions": ["erase"], "write_dsn": "x"})
+    assert not erase_enabled({"type": "s3", "bucket": "b", "actions": ["erase"], "write_dsn": "x"})   # S3 needs write_profile
+    assert erase_enabled({"type": "files", "path": ".", "actions": ["erase"]})
     assert len(rows()) == 3
 
 
@@ -174,5 +176,53 @@ def test_phone_matches_on_digits_in_sql_and_files(tmp_path, crm_db):
     assert [m["kind"] for m in run_job({"sources": [crm(crm_db)]}, job)["matches"]] == ["email"]
 
     src = crm(crm_db, actions=["erase"], write_dsn=crm_db)
-    assert find.erase_sql(src, phone, [{"location": "public.customers.mobile", "expected": 2}]) == {"public.customers.mobile": 2}
+    assert find.erase_sql(src, phone, [{"location": "public.customers.mobile", "expected": 2}]) == {"public.customers.mobile": (2, "deleted")}
     assert rows() == ["someone@example.in"]
+
+
+def test_erase_blanks_personal_columns_when_other_rows_depend_on_them(crm_db):
+    with psycopg.connect("postgresql://sos_owner:sos_owner_dev@localhost:5434/agent_find") as c:
+        c.execute("alter table customers add primary key (id)")
+        c.execute("create table orders (id serial, customer_id int references customers (id), total int)")
+        c.execute("insert into orders (customer_id, total) select id, 500 from customers where note = 'a'")
+    src = crm(crm_db, actions=["erase"], write_dsn=crm_db)
+    loc = {"location": "public.customers.email", "expected": 2, "blank": ["email", "note"]}
+    assert find.erase_sql(src, WHO, [loc]) == {"public.customers.email": (2, "anonymised")}
+    with psycopg.connect("postgresql://sos_owner:sos_owner_dev@localhost:5434/agent_find") as c:
+        left = c.execute("select email, note from customers order by id").fetchall()
+        assert left == [(None, None), (None, None), ("someone@example.in", "c")]     # rows stay, fields blank
+        assert c.execute("select count(*) from orders").fetchone()[0] == 1           # the order is untouched
+
+    with psycopg.connect("postgresql://sos_owner:sos_owner_dev@localhost:5434/agent_find") as c:
+        c.execute("update customers set email = %s, note = 'x' where email is null", (EMAIL,))
+    assert find.erase_sql(src, WHO, [{**loc, "blank": ["note"]}]) == {}            # must blank the matched column
+    with psycopg.connect("postgresql://sos_owner:sos_owner_dev@localhost:5434/agent_find") as c:
+        c.execute("alter table customers alter column note set not null")
+    assert find.erase_sql(src, WHO, [loc]) == {}                                   # can't blank a NOT NULL column
+    assert rows().count(EMAIL) == 2                                                # nothing touched
+
+
+def test_erase_in_files_removes_only_the_persons_lines(tmp_path):
+    (tmp_path / "list.csv").write_text(f"id,email\n1,{EMAIL}\n2,x{EMAIL}\n3,{EMAIL.upper()}\n4,other@x.in\n")
+    src = {"name": "Share", "type": "files", "path": str(tmp_path), "actions": ["erase"]}
+    assert find.erase_files(src, WHO, [{"location": "list.csv", "expected": 3}]) == {}     # count changed
+    assert find.erase_files(src, WHO, [{"location": "list.csv", "expected": 2}]) == {"list.csv": (2, "deleted")}
+    assert (tmp_path / "list.csv").read_text() == f"id,email\n2,x{EMAIL}\n4,other@x.in\n"
+    assert [p.name for p in tmp_path.iterdir()] == ["list.csv"]                            # no copy left behind
+    with pytest.raises(PermissionError):
+        find.erase_files({**src, "actions": []}, WHO, [{"location": "list.csv", "expected": 1}])
+
+
+def test_erase_in_s3_uses_its_own_profile(tmp_path, monkeypatch):
+    moto = pytest.importorskip("moto")
+    import boto3
+    (tmp_path / "creds").write_text("[sos-erase]\naws_access_key_id = testing\naws_secret_access_key = testing\n")
+    monkeypatch.setenv("AWS_SHARED_CREDENTIALS_FILE", str(tmp_path / "creds"))
+    with moto.mock_aws():
+        s3 = boto3.Session(profile_name="sos-erase").client("s3", region_name="us-east-1")
+        s3.create_bucket(Bucket="exp")
+        s3.put_object(Bucket="exp", Key="2026/list.csv", Body=f"{EMAIL}\nother@x.in\n".encode())
+        src = {"name": "S3", "type": "s3", "bucket": "exp", "region": "us-east-1", "actions": ["erase"],
+               "write_profile": "sos-erase"}
+        assert find.erase_s3(src, WHO, [{"location": "2026/list.csv", "expected": 1}]) == {"2026/list.csv": (1, "deleted")}
+        assert s3.get_object(Bucket="exp", Key="2026/list.csv")["Body"].read() == b"other@x.in\n"

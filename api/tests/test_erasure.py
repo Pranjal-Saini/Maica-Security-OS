@@ -106,3 +106,30 @@ def test_erasure_needs_switch_on_and_an_exact_result(client, tenant):
     access, _, code = submit(client, s, kind="access")
     client.post(f"/public/{s['site']}/requests/{access['case_id']}/verify", json={"code": code})
     assert client.post(f"/cases/{access['case_id']}/erase", headers=token(tenant, "dpo")).status_code == 409
+
+
+def test_erasure_blanks_fields_when_rows_cant_be_deleted_and_leaves_the_task_open(client, tenant):
+    from test_agents import Agent
+    s = setup(client, tenant)
+    crm = Agent(client, tenant)
+    payload = scan(("crm.customers.email", "EMAIL_ADDRESS", 50), ("crm.customers.pan", "IN_PAN", 20),
+                   ("crm.orders.email", "EMAIL_ADDRESS", 9), name="CRM db")
+    payload["system"].update(erase_enabled=True, connector="postgres")
+    assert crm.send(payload).status_code == 200
+    case_id, _ = verified_case(client, s)
+    [find] = post(crm, "/agent/v1/jobs/claim", {}).json()
+    assert post(crm, f"/agent/v1/jobs/{find['id']}/result", {"matches": [               # a search can't say "how"
+        {"source": "CRM db", "location": "crm.customers.email", "count": 2, "how": "deleted"}]}).status_code == 422
+    post(crm, f"/agent/v1/jobs/{find['id']}/result", {"matches": [
+        {"source": "CRM db", "location": "crm.customers.email", "count": 2},
+        {"source": "CRM db", "location": "crm.orders.email", "count": 0}]})
+
+    client.post(f"/cases/{case_id}/erase", headers=token(tenant, "dpo"))
+    [job] = post(crm, "/agent/v1/jobs/claim", {}).json()
+    assert job["locations"] == [{"source": "CRM db", "location": "crm.customers.email", "kind": "email", "expected": 2,
+                                 "blank": ["email", "pan"]}]                    # same table only
+    post(crm, f"/agent/v1/jobs/{job['id']}/result", {"matches": [
+        {"source": "CRM db", "location": "crm.customers.email", "count": 2, "how": "anonymised"}]})
+    case, t = tasks(client, tenant, case_id)
+    assert t["CRM db"]["status"] == "open" and "blanked (email, pan)" in t["CRM db"]["note"]
+    assert [m["how"] for m in case["find"]["matches"] if m["action"] == "erase"] == ["anonymised"]
