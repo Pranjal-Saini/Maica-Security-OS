@@ -77,7 +77,8 @@ INDIAN_RECOGNIZERS = [
     PatternRecognizer(supported_entity="IN_UPI",
                       patterns=[Pattern("IN_UPI", r"\b[\w.-]{2,256}@[a-zA-Z]{2,64}\b(?![.@\w])", 0.7)]),
     PatternRecognizer(supported_entity="IN_MOBILE",
-                      patterns=[Pattern("IN_MOBILE", r"(?<![\d+])(?:\+?91[\s-]?|0)?[6-9]\d{9}(?!\d)", 0.6)]),
+                      patterns=[Pattern("IN_MOBILE", r"(?<![\d+])(?:\+?91[\s-]?|0)?(?:[6-9]\d{9}|[6-9]\d{4}[\s-]\d{5}"
+                                                     r"|[6-9]\d{2}[\s-]\d{3}[\s-]\d{4})(?![\d-])", 0.6)]),   # 10 digits, 5-5 or 3-3-4
 ]
 
 

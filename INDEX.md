@@ -52,6 +52,7 @@ Picking up the work? Start with the [Handoff](handoff.md): current state, how to
 - [Backup and restore](runbooks/backup-and-restore.md): backups, restoring safely, the restore drill and its record.
 - [Agent compromise and key rotation](runbooks/agent-compromise-and-key-rotation.md): revoking an agent, rotating every secret, known gaps.
 - [Pilot onboarding](runbooks/pilot-onboarding.md): tenant setup to launch gate, step by step.
+- [Testing rules and checkpoints](runbooks/testing-rules.md): the rules every change follows, the one command that runs every check, and the detector's accuracy floors.
 
 ## Research
 - [Customer interviews, Nov 2026](research/2026-11-12-customer-interviews.md): GCC signal, the lawyer's feature list.

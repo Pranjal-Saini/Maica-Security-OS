@@ -1,0 +1,71 @@
+{"text": "Aadhaar: 7260 1815 9082", "expect": ["IN_AADHAAR"]}
+{"text": "aadhaar_no=501661318603", "expect": ["IN_AADHAAR"]}
+{"text": "UID 3390-9960-3089 verified at branch", "expect": ["IN_AADHAAR"]}
+{"text": "446281948213", "expect": ["IN_AADHAAR"]}
+{"text": "kyc doc: aadhaar 5518 1909 3782, status ok", "expect": ["IN_AADHAAR"]}
+{"text": "857975432313,Approved", "expect": ["IN_AADHAAR"]}
+{"text": "Aadhaar: 6875 7491 1869", "expect": [], "note": "wrong check digit"}
+{"text": "order id 452760189556", "expect": [], "note": "12 digits, wrong check digit"}
+{"text": "invoice 1234 5678 9012", "expect": [], "note": "starts with 1: not an Aadhaar"}
+{"text": "PAN XWJTV7465A", "expect": ["IN_PAN"]}
+{"text": "pan=OLFTD7034E", "expect": ["IN_PAN"]}
+{"text": "Tax id XHMFP1276R on file", "expect": ["IN_PAN"]}
+{"text": "IENTI6563E", "expect": ["IN_PAN"]}
+{"text": "pan card: CFECV3079F (individual)", "expect": ["IN_PAN"]}
+{"text": "IJACN8599K,active", "expect": ["IN_PAN"]}
+{"text": "SKU ABCDE1234X", "expect": [], "note": "4th letter E is not a PAN holder type"}
+{"text": "part number XYZAB12345", "expect": [], "note": "wrong shape"}
+{"text": "GSTIN 09WQTPO8666M2ZV", "expect": ["IN_GSTIN"]}
+{"text": "gst: 31UMBCC3721K1ZU", "expect": ["IN_GSTIN"]}
+{"text": "Supplier GST 07ASETD5901G7ZR, Delhi", "expect": ["IN_GSTIN"]}
+{"text": "10UILTL7117O8Z3", "expect": ["IN_GSTIN"]}
+{"text": "GSTIN 09WQTPO8666M2ZA", "expect": [], "note": "wrong check character"}
+{"text": "pay to asha.rao@okaxis", "expect": ["IN_UPI"]}
+{"text": "upi: 9876543210@ybl", "expect": ["IN_UPI", "IN_MOBILE"], "note": "a UPI ID built from a mobile number holds both"}
+{"text": "vpa=rahul.k@oksbi", "expect": ["IN_UPI"]}
+{"text": "Refund sent to meena99@paytm today", "expect": ["IN_UPI"]}
+{"text": "shop.blr@icici", "expect": ["IN_UPI"]}
+{"text": "write to asha.rao@gmail.com", "expect": ["EMAIL_ADDRESS"], "note": "email, not UPI"}
+{"text": "Contact: support@acme.co.in", "expect": ["EMAIL_ADDRESS"]}
+{"text": "email=priya.n+news@example.in", "expect": ["EMAIL_ADDRESS"]}
+{"text": "rahul_k@company.com,Sales", "expect": ["EMAIL_ADDRESS"]}
+{"text": "cc: hr-team@corp.example.org", "expect": ["EMAIL_ADDRESS"]}
+{"text": "dpo@shop.in", "expect": ["EMAIL_ADDRESS"]}
+{"text": "Mobile: 9876543210", "expect": ["IN_MOBILE"]}
+{"text": "call +91 9123456780", "expect": ["IN_MOBILE"]}
+{"text": "ph +91-8899776655", "expect": ["IN_MOBILE"]}
+{"text": "07766554433", "expect": ["IN_MOBILE"]}
+{"text": "whatsapp 6000012345 after 6pm", "expect": ["IN_MOBILE"]}
+{"text": "mobile=9988776655", "expect": ["IN_MOBILE"]}
+{"text": "Mobile: 98765 43210", "expect": ["IN_MOBILE"], "note": "space in the middle: a common way to write it"}
+{"text": "landline 011-23456789", "expect": [], "note": "landline, not a mobile"}
+{"text": "ref 5876543210", "expect": [], "note": "starts with 5: not an Indian mobile"}
+{"text": "txn 123456789012345", "expect": [], "note": "long transaction number"}
+{"text": "card 4111 1111 1111 1111", "expect": ["CREDIT_CARD"]}
+{"text": "cc=5500000000000004", "expect": ["CREDIT_CARD"]}
+{"text": "Amex 378282246310005 on file", "expect": ["CREDIT_CARD"]}
+{"text": "6011111111111117", "expect": ["CREDIT_CARD"]}
+{"text": "card 4111 1111 1111 1112", "expect": [], "note": "fails the Luhn check"}
+{"text": "Customer name: Asha Rao", "expect": ["PERSON"]}
+{"text": "Signed by Rahul Sharma on behalf of the company", "expect": ["PERSON"]}
+{"text": "Dear Priya Nair, your order has shipped.", "expect": ["PERSON"]}
+{"text": "John Smith", "expect": ["PERSON"]}
+{"text": "Approved by Meena Iyer", "expect": ["PERSON"]}
+{"text": "Vikram Singh joined the team in March", "expect": ["PERSON"]}
+{"text": "Karthik Subramanian", "expect": ["PERSON"], "note": "longer South Indian surname"}
+{"text": "Mumbai warehouse restocked", "expect": [], "note": "a place, not a person"}
+{"text": "Invoice total 4,500 INR", "expect": []}
+{"text": "status: delivered", "expect": []}
+{"text": "2026-12-11 10:42:07 INFO job finished", "expect": []}
+{"text": "SELECT count(*) FROM orders", "expect": []}
+{"text": "Payment pending since Monday", "expect": []}
+{"text": "Product: Steel Water Bottle 1L", "expect": []}
+{"text": "Asha Rao, asha.rao@gmail.com, 9876543210", "expect": ["PERSON", "EMAIL_ADDRESS", "IN_MOBILE"]}
+{"text": "Rahul Sharma | PAN XWJTV7465A | Aadhaar 7260 1815 9082", "expect": ["PERSON", "IN_PAN", "IN_AADHAAR"]}
+{"text": "vendor 07ASETD5901G7ZR pays to shop.blr@icici", "expect": ["IN_GSTIN", "IN_UPI"]}
+{"text": "id,name,email,mobile\n12,Priya Nair,priya@example.in,+91 9123456780", "expect": ["PERSON", "EMAIL_ADDRESS", "IN_MOBILE"]}
+{"text": "{\"pan\": \"OLFTD7034E\", \"upi\": \"meena99@paytm\"}", "expect": ["IN_PAN", "IN_UPI"]}
+{"text": "card 4111111111111111 exp 12/29, holder Vikram Singh", "expect": ["CREDIT_CARD", "PERSON"]}
+{"text": "Mobile: 98765-43210", "expect": ["IN_MOBILE"]}
+{"text": "tel 987 654 3210", "expect": ["IN_MOBILE"], "note": "3-3-4 grouping"}
+{"text": "Aadhaar 7260 1815 9082 and order 98765", "expect": ["IN_AADHAAR"], "note": "groups of an Aadhaar must not read as a mobile"}
