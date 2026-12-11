@@ -52,7 +52,7 @@ Every bullet on the wireframe's feature map ([Wireframe screens explained](wiref
 ## Breach & incidents (wireframe P2; register moved to V1)
 | Feature | Status | Where |
 | --- | --- | --- |
-| Security alerts from connected tools | Not built (P2) | Needs IdP, cloud and SIEM connectors, deferred |
+| Security alerts from connected tools | Built (11 Dec) | Tools post alerts with an alert-only API key; a DPO marks each a breach (clock from arrival) or not, with a reason ([D76](../plan/decision-log.md)). Pulling alerts from IdP, cloud and SIEM connectors is still deferred |
 | Incident workflow and owners | Built | Breach register, checklist with who and when |
 | 72-hour Board report timer | Built | Countdown from `aware_at` |
 | Affected-person notices | Built | Drafted notices, drill-marked during drills |
@@ -85,8 +85,8 @@ Every bullet on the wireframe's feature map ([Wireframe screens explained](wiref
 | Card | Phase | Status |
 | --- | --- | --- |
 | Masking & encryption | P2 | Not built: needs a decision because the agent is read-only ([open question 20](../plan/open-questions.md)) |
-| Breach: security alerts from tools | P2 | Not built |
-| Policies & notices | P2 | Notice builder and multilingual notices are built (V1); policy library and staff acknowledgement are not |
+| Breach: security alerts from tools | P2 | Built: alerts become breach candidates ([D76](../plan/decision-log.md)) |
+| Policies & notices | P2 | Notice builder and multilingual notices (V1); policy library with versions and staff acknowledgement by email link (11 Dec, [D77](../plan/decision-log.md)) |
 | Vendors & due diligence | P3 | Built, milestone 7: vendor register, security questionnaire, explainable risk tiers, DPA renewal reminders ([D71](../plan/decision-log.md)). DPA templates (legal review) and a vendor self-service portal are not built |
 
 ## Built into every module

@@ -22,6 +22,7 @@ FIELDS = {
     "cases": (["requester_enc", "details_enc", "response_enc", "phone_enc"], {"requester_hash": "requester_enc"}),
     "find_jobs": (["identifier_enc", "phone_enc"], {}),
     "security_alerts": (["details_enc"], {}),
+    "policy_acks": (["email_enc"], {"email_hash": "email_enc"}),
     "sites": (["secret_enc", "previous_secret_enc"], {}),
     "webhooks": (["secret_enc"], {}),
     "outbox": (["payload_enc"], {}),

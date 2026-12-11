@@ -25,6 +25,7 @@ Picking up the work? Start with the [Handoff](handoff.md): current state, how to
 - [Security controls and threat model](architecture/security-controls-and-threat-model.md): V1 controls and STRIDE.
 - [Scaling roadmap](architecture/scaling-roadmap.md): phases, deferred items, how new tech plugs in.
 - [Compliance graph schema](architecture/compliance-graph-schema.md): tables, tenant isolation, audit chain, data map, role permissions (as built).
+- [Policies and staff acknowledgement](architecture/policies.md): the policy library, versions, and staff confirming they've read each one (as built).
 - [Scanner agent](architecture/scanner-agent.md): detectors, registration and signing, the findings contract (as built).
 - [Notices, consent and rights](architecture/consent-and-rights.md): notice builder, consent ledger and SDK, webhooks, rights portal (as built).
 - [Breach register, readiness dashboard and evidence pack](architecture/breach-and-dashboard.md): 72-hour clock, evidence-based score, evidence pack, web dashboard (as built).

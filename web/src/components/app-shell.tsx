@@ -28,6 +28,7 @@ const NAV = [
   ["/requests", "Rights requests"],
   ["/breaches", "Breaches"],
   ["/notices", "Notice & consent"],
+  ["/policies", "Policies"],
   ["/reports", "Audit & reports"],
   ["/integrations", "Integrations"],
   ["/settings", "Settings"],
