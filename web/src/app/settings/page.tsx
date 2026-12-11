@@ -11,7 +11,7 @@ import { canAny, useSession } from "@/lib/session";
 
 type Settings = { legal_name: string | null; industry: string | null; dpo_name: string | null; dpo_email: string | null;
   grievance_name: string | null; grievance_email: string | null; regulations: string[]; digest_enabled: boolean;
-  slack_set: boolean; teams_set: boolean };
+  slack_set: boolean; teams_set: boolean; ai_enabled: boolean };
 type Key = { id: string; name: string; role: string; prefix: string; created_by: string; created_at: string;
   last_used_at: string | null; revoked_at: string | null };
 
@@ -83,6 +83,27 @@ function Alerts({ st, owner, onSaved }: { st: Settings; owner: boolean; onSaved:
   );
 }
 
+function AiHelp({ st, owner, onSaved }: { st: Settings; owner: boolean; onSaved: () => void }) {
+  const s = useSession();
+  const [key, setKey] = useState("");
+  const put = (ai_key: string) => s.api("/settings", { method: "PUT", body: JSON.stringify({ ai_key }) })
+    .then(() => { setKey(""); onSaved(); }, (e) => alert(e.message));
+  return (
+    <Card data-testid="ai-help">
+      <CardHeader><CardTitle className="text-base">AI writing help {st.ai_enabled
+        ? <span className="text-sm text-green-700">(on)</span> : <span className="text-sm text-muted-foreground">(off)</span>}</CardTitle>
+        <p className="text-sm text-muted-foreground">Optional. Claude drafts replies to rights requests for you to check and edit. It uses your company&apos;s own Claude API key, so your company is billed for what it uses. Only facts about the request are sent (its type, dates, and each system&apos;s name and outcome), never the person&apos;s name, email, message or details. Each use is recorded in the activity log. The key is stored encrypted and never shown again.</p></CardHeader>
+      {owner && <CardContent className="flex flex-wrap items-end gap-2 text-sm">
+        <div className="min-w-72 flex-1"><Label htmlFor="ai_key">Claude API key</Label>
+          <Input id="ai_key" type="password" autoComplete="off" placeholder={st.ai_enabled ? "replace…" : "sk-ant-…"} value={key}
+                 onChange={(e) => setKey(e.target.value.trim())} /></div>
+        <Button variant="outline" disabled={!key} onClick={() => put(key)}>Save and switch on</Button>
+        {st.ai_enabled && <Button variant="outline" onClick={() => put("")}>Switch off</Button>}
+      </CardContent>}
+    </Card>
+  );
+}
+
 function Users() {
   const s = useSession();
   return (
@@ -146,6 +167,7 @@ export default function SettingsPage() {
       <h1 className="text-2xl font-semibold">Settings</h1>
       <Organisation key={JSON.stringify(st)} st={st} owner={owner} onSaved={reload} />
       <Alerts st={st} owner={owner} onSaved={reload} />
+      <AiHelp st={st} owner={owner} onSaved={reload} />
       <Users />
       {canAny(s, "owner", "auditor") && <ApiKeys />}
       <Card><CardHeader><CardTitle className="text-base">Billing</CardTitle></CardHeader>

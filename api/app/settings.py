@@ -31,6 +31,8 @@ class SettingsIn(BaseModel):
     digest_enabled: bool | None = None
     slack_url: Annotated[str, Field(max_length=2000)] | None = None   # "" clears it
     teams_url: Annotated[str, Field(max_length=2000)] | None = None
+    # The company's own Claude API key: switches AI writing help on (D79). "" clears it.
+    ai_key: Annotated[str, Field(pattern=r"^(sk-ant-[A-Za-z0-9_-]{20,200})?$")] | None = None
 
 
 def _view(row: dict | None) -> dict:
@@ -39,12 +41,13 @@ def _view(row: dict | None) -> dict:
     out["regulations"] = out["regulations"] or ["dpdp"]
     out["digest_enabled"] = row.get("digest_enabled", True)
     out["slack_set"], out["teams_set"] = bool(row.get("slack_url_enc")), bool(row.get("teams_url_enc"))
+    out["ai_enabled"] = bool(row.get("ai_key_enc"))
     return out
 
 
 @router.get("/settings")
 def get_settings(user: User = Depends(require(*ROLES))):
-    """Everyone can see who the DPO and grievance officer are; channel URLs are never returned."""
+    """Everyone can see who the DPO and grievance officer are; channel URLs and the AI key are never returned."""
     with tenant_tx(user) as c:
         return _view(c.execute("select * from org_settings").fetchone())
 
@@ -61,6 +64,9 @@ def put_settings(body: SettingsIn, user: User = Depends(require(OWNER))):
                 except (ValueError, OSError) as e:
                     raise HTTPException(422, f"{channel}: {e}")
             d[channel + "_enc"] = crypto.encrypt(user.tenant_id, url) if url else None
+    if "ai_key" in d:
+        key = d.pop("ai_key")
+        d["ai_key_enc"] = crypto.encrypt(user.tenant_id, key) if key else None
     if not d:
         raise HTTPException(422, "empty body")
     cols = [sql.Identifier(k) for k in d]  # keys are SettingsIn fields, never user text

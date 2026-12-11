@@ -25,6 +25,8 @@ export default function RequestView() {
   const id = useSearchParams().get("id");
   const [c, error, reload] = useApiData<Case>(id ? `/cases/${id}` : null);
   const [response, setResponse] = useState<string | null>(null);
+  const [aiOn] = useApiData<{ ai_enabled: boolean }>("/settings");
+  const [drafting, setDrafting] = useState(false);
   if (!id) return <p>No request selected.</p>;
   if (!c) return <Loading error={error} />;
   const reply = response ?? (c.ready_at ? c.draft ?? "" : "");
@@ -146,10 +148,16 @@ export default function RequestView() {
           <CardHeader><CardTitle>Respond and close</CardTitle>
             {c.ready_at && <p className="text-sm text-green-800" data-testid="ready">Ready for review since {fmt(c.ready_at)}: every system has been dealt with. A reply has been drafted below; check it before sending.</p>}</CardHeader>
           <CardContent className="space-y-2">
+            {aiOn?.ai_enabled && <p className="text-xs text-muted-foreground">An AI draft is a starting point: check every fact before sending. Only facts about the request are sent to Claude, never the person&apos;s details.</p>}
             <Textarea rows={c.ready_at ? 8 : 3} value={reply} onChange={(e) => setResponse(e.target.value)} placeholder="Response emailed to the requester" />
             <div className="flex gap-2">
               <Button disabled={!reply} onClick={() => act(s.api(`/cases/${c.id}/close`, { method: "POST", body: JSON.stringify({ status: "completed", response: reply }) }))}>Complete</Button>
               <Button variant="outline" disabled={!reply} onClick={() => act(s.api(`/cases/${c.id}/close`, { method: "POST", body: JSON.stringify({ status: "rejected", response: reply }) }))}>Reject</Button>
+              {aiOn?.ai_enabled && <Button variant="outline" disabled={drafting} onClick={() => {
+                setDrafting(true);
+                s.api<{ draft: string }>(`/cases/${c.id}/ai-draft`, { method: "POST" })
+                  .then((r) => setResponse(r.draft), (e) => alert(e.message)).finally(() => setDrafting(false));
+              }}>{drafting ? "Drafting…" : "Draft with AI"}</Button>}
             </div>
           </CardContent>
         </Card>

@@ -26,7 +26,7 @@ FIELDS = {
     "sites": (["secret_enc", "previous_secret_enc"], {}),
     "webhooks": (["secret_enc"], {}),
     "outbox": (["payload_enc"], {}),
-    "org_settings": (["slack_url_enc", "teams_url_enc"], {}),
+    "org_settings": (["slack_url_enc", "teams_url_enc", "ai_key_enc"], {}),
     "evidence_files": (["content_enc"], {}),
 }
 KEY = {"org_settings": "tenant_id"}  # row key where it isn't "id"
