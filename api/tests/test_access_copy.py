@@ -32,7 +32,7 @@ def test_access_copy_round_trip(client, tenant):
 
     [job] = post(crm, "/agent/v1/jobs/claim", {}).json()
     assert job["action"] == "export" and job["email"] == requester.lower()
-    assert job["locations"] == [{"source": "CRM db", "location": "crm.customers.email", "expected": 3}]
+    assert job["locations"] == [{"source": "CRM db", "location": "crm.customers.email", "kind": "email", "expected": 3}]
     res = {"matches": [{"source": "CRM db", "location": "crm.customers.email", "count": 3}]}
     for bad in ({**res, "file": {"sha256": "not-a-hash", "bytes": 10}},
                 {**res, "file": {"sha256": SHA, "bytes": 10, "name": requester}}):   # strict: nothing extra

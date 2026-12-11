@@ -74,3 +74,15 @@ def test_wrong_old_key_changes_nothing(client, tenant):
         assert c.execute("select secret_enc from sites where id = %s", (s["site"],)).fetchone()[0] == before
         with pytest.raises(psycopg.errors.RaiseException):             # the ledger is append-only again
             c.execute("update consents set granted = not granted")
+
+
+def test_rotation_covers_every_encrypted_column(client):
+    import psycopg
+
+    from app import rekey
+    from conftest import TEST_DSN
+    with psycopg.connect(TEST_DSN) as c:
+        cols = set(c.execute("select table_name, column_name from information_schema.columns"
+                             " where table_schema = 'public' and column_name like '%\\_enc'").fetchall())
+    covered = {(t, col) for t, (encs, _) in rekey.FIELDS.items() for col in encs}
+    assert cols == covered   # a new *_enc column needs a FIELDS entry, or rotation strands it

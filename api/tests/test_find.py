@@ -37,7 +37,7 @@ def test_find_job_round_trip(client, tenant):
     assert post(hr, "/agent/v1/jobs/claim", {}).json() == []            # first in line, still not its job
     [job] = post(crm, "/agent/v1/jobs/claim", {}).json()
     assert job["email"] == requester.lower()
-    assert job["locations"] == [{"source": "CRM db", "location": "crm.customers.email"}]   # only email locations
+    assert job["locations"] == [{"source": "CRM db", "location": "crm.customers.email", "kind": "email"}]   # only email locations
     assert post(crm, "/agent/v1/jobs/claim", {}).json() == []           # claimed once
 
     url = f"/agent/v1/jobs/{job['id']}/result"

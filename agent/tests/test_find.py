@@ -7,6 +7,7 @@ from sos_agent.find import erase_enabled, find_files, find_sql, run_job
 
 PG = "postgresql+psycopg://sos_owner:sos_owner_dev@localhost:5434"
 EMAIL = "asha.rao@example.in"
+WHO = ("email", EMAIL)
 
 
 @pytest.fixture
@@ -26,7 +27,7 @@ def crm_db():
 
 
 def test_sql_counts_case_insensitively_and_ignores_unknown_locations(crm_db):
-    got = find_sql({"dsn": crm_db}, EMAIL, ["public.customers.email", "public.customers.note", "public.nope.email",
+    got = find_sql({"dsn": crm_db}, WHO, ["public.customers.email", "public.customers.note", "public.nope.email",
                                             "public.customers.email; drop table customers", "pg_catalog.pg_class.relname"])
     assert {k: n for k, (n, _) in got.items()} == {"public.customers.email": 2, "public.customers.note": 0}
     with psycopg.connect("postgresql://sos_owner:sos_owner_dev@localhost:5434/agent_find") as c:
@@ -39,7 +40,7 @@ def test_files_stay_inside_the_folder(tmp_path):
     (share / "export.csv").write_text(f"id,email\n1,{EMAIL.upper()}\n2,other@x.in\n3,{EMAIL}\n4,x{EMAIL}\n"
                                       f"5,{EMAIL}.co\n6,first.{EMAIL}\n7,<{EMAIL}>.\n")   # 4-6 are other people
     (tmp_path / "outside.csv").write_text(f"{EMAIL}\n")
-    got = find_files({"path": str(share)}, EMAIL, ["export.csv", "../outside.csv", "missing.csv"])
+    got = find_files({"path": str(share)}, WHO, ["export.csv", "../outside.csv", "missing.csv"])
     assert {k: n for k, (n, _) in got.items()} == {"export.csv": 3}
 
 
@@ -75,17 +76,18 @@ def test_erase_deletes_exactly_the_matched_rows(crm_db):
     job = {"id": "e1", "action": "erase", "email": EMAIL,
            "locations": [{"source": "CRM", "location": "public.customers.email", "expected": 2}]}
     result = run_job({"sources": [src]}, job)
-    assert result == {"matches": [{"source": "CRM", "location": "public.customers.email", "count": 2}], "error": None}
+    assert result == {"matches": [{"source": "CRM", "location": "public.customers.email", "kind": "email", "count": 2}],
+                      "error": None}
     assert rows() == ["someone@example.in"]
 
 
 def test_erase_refuses_when_records_changed_or_too_many(crm_db, monkeypatch):
     src = crm(crm_db, actions=["erase"], write_dsn=crm_db)
     loc = {"source": "CRM", "location": "public.customers.email"}
-    assert find.erase_sql(src, EMAIL, [{**loc, "expected": 3}]) == {}        # count changed since the search
+    assert find.erase_sql(src, WHO, [{**loc, "expected": 3}]) == {}        # count changed since the search
     monkeypatch.setattr(find, "MAX_ERASE", 1)
-    assert find.erase_sql(src, EMAIL, [{**loc, "expected": 2}]) == {}        # wider than one person
-    assert find.erase_sql(src, EMAIL, [{**loc, "location": "public.customers.email; drop table customers",
+    assert find.erase_sql(src, WHO, [{**loc, "expected": 2}]) == {}        # wider than one person
+    assert find.erase_sql(src, WHO, [{**loc, "location": "public.customers.email; drop table customers",
                                         "expected": 2}]) == {}
     assert len(rows()) == 3                                                   # nothing touched
 
@@ -114,8 +116,8 @@ def test_export_writes_the_copy_locally_and_returns_only_counts_and_a_hash(tmp_p
         {"source": "CRM", "location": "public.customers.email", "expected": 2},
         {"source": "Share", "location": "log.txt", "expected": 1}]}
     result = run_job(cfg, job)
-    assert result["matches"] == [{"source": "CRM", "location": "public.customers.email", "count": 2},
-                                 {"source": "Share", "location": "log.txt", "count": 1}]
+    assert result["matches"] == [{"source": "CRM", "location": "public.customers.email", "kind": "email", "count": 2},
+                                 {"source": "Share", "location": "log.txt", "kind": "email", "count": 1}]
     assert result["error"] is None and "asha" not in str(result).lower()
     data = (out / "access-x1.json").read_bytes()
     assert result["file"] == {"sha256": hashlib.sha256(data).hexdigest(), "bytes": len(data)}
@@ -140,10 +142,37 @@ def test_find_reports_which_kinds_of_data_sit_with_the_person(tmp_path, crm_db):
         c.execute("update customers set note = 'PAN ABCPE1234F' where note = 'a'")
         c.execute("update customers set note = 'call +91 9876543210' where note = 'c'")   # someone else's row
     (tmp_path / "log.txt").write_text(f"{EMAIL} paid via asha@okaxis\nother@x.in PAN ABCPE1234F\n")
-    got = find_sql({"dsn": crm_db}, EMAIL, ["public.customers.email"])["public.customers.email"]
+    got = find_sql({"dsn": crm_db}, WHO, ["public.customers.email"])["public.customers.email"]
     assert got[0] == 2 and "IN_PAN" in got[1] and "EMAIL_ADDRESS" in got[1] and "IN_MOBILE" not in got[1]
-    n, kinds = find_files({"path": str(tmp_path)}, EMAIL, ["log.txt"])["log.txt"]
+    n, kinds = find_files({"path": str(tmp_path)}, WHO, ["log.txt"])["log.txt"]
     assert n == 1 and "IN_UPI" in kinds and "IN_PAN" not in kinds
     result = run_job({"sources": [crm(crm_db)]}, {"id": "k1", "email": EMAIL, "locations": [
         {"source": "CRM", "location": "public.customers.email"}]})
     assert "ABCPE" not in str(result) and "IN_PAN" in result["matches"][0]["categories"]
+
+
+def test_phone_matches_on_digits_in_sql_and_files(tmp_path, crm_db):
+    with psycopg.connect("postgresql://sos_owner:sos_owner_dev@localhost:5434/agent_find") as c:
+        c.execute("alter table customers add column mobile text")
+        c.execute("update customers set mobile = '+91 98765-43210' where note = 'a'")
+        c.execute("update customers set mobile = '098765 43210' where note = 'b'")
+        c.execute("update customers set mobile = '19876543210' where note = 'c'")          # someone else
+    phone = ("phone", "9876543210")
+    assert find_sql({"dsn": crm_db}, phone, ["public.customers.mobile"])["public.customers.mobile"][0] == 2
+    (tmp_path / "calls.txt").write_text("call +91 98765 43210 now\n9876543210\n919876543210\n"
+                                        "acct 29876543210\n98765432101\n9876-543-210\n")
+    assert find_files({"path": str(tmp_path)}, phone, ["calls.txt"])["calls.txt"][0] == 4
+
+    job = {"id": "p1", "email": EMAIL, "phone": "9876543210", "locations": [
+        {"source": "CRM", "location": "public.customers.email", "kind": "email"},
+        {"source": "CRM", "location": "public.customers.mobile", "kind": "phone"}]}
+    result = run_job({"sources": [crm(crm_db)]}, job)
+    assert [(m["location"], m["kind"], m["count"]) for m in result["matches"]] == [
+        ("public.customers.email", "email", 2), ("public.customers.mobile", "phone", 2)]
+    assert "98765" not in str(result)
+    del job["phone"]                                                    # no phone: phone places are skipped
+    assert [m["kind"] for m in run_job({"sources": [crm(crm_db)]}, job)["matches"]] == ["email"]
+
+    src = crm(crm_db, actions=["erase"], write_dsn=crm_db)
+    assert find.erase_sql(src, phone, [{"location": "public.customers.mobile", "expected": 2}]) == {"public.customers.mobile": 2}
+    assert rows() == ["someone@example.in"]

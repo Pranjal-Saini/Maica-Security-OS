@@ -10,14 +10,19 @@ many records each should have. The agent re-counts, deletes, and reports what it
 For an access request a DPO asks for a copy instead: the agent writes the records to a file in the
 client's own export folder and reports the counts plus the file's SHA-256 and size (D73).
 
+Matching by mobile number: an Owner or DPO can add the requester's phone to a case after checking
+their identity (the email code doesn't prove the phone). Searches then also cover the places where
+the agent found mobile numbers; each location in a job says which identifier it matches ('kind').
+
 Agent side: sos_agent jobs (agent/sos_agent/find.py).
 """
 import json
-from typing import Annotated
+import re
+from typing import Annotated, Literal
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Request
-from pydantic import Field, ValidationError, field_validator
+from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator
 from starlette.concurrency import run_in_threadpool
 
 from . import crypto, outbox, reminders
@@ -29,27 +34,42 @@ router = APIRouter(tags=["rights"])
 CLAIM_TIMEOUT = "1 hour"   # a claimed job not answered by then can be claimed again
 
 
-def enqueue_jobs(c, tenant_id: str, case_id, email: str) -> int:
-    """Inside the verifying transaction. One job per live agent that has seen email addresses."""
+def enqueue_jobs(c, tenant_id: str, case_id, email: str, phone: str | None = None) -> int:
+    """One job per live agent that has seen email addresses (or, when the case has a phone, mobile numbers)."""
     rows = c.execute(
-        "select s.agent_id, jsonb_agg(jsonb_build_object('source', s.source, 'location', f.location)"
-        " order by s.source, f.location) as locations"
+        "select s.agent_id, jsonb_agg(jsonb_build_object('source', s.source, 'location', f.location, 'kind', k.kind)"
+        " order by s.source, f.location, k.kind) as locations"
         " from findings f join systems s on s.id = f.system_id join data_categories d on d.id = f.data_category_id"
         " join agents a on a.id = s.agent_id"
-        " where (d.code = 'EMAIL_ADDRESS' or (d.code is null and d.name = %s))"  # ingest reuses a manual category
-        " and a.revoked_at is null group by s.agent_id", (CATEGORIES["EMAIL_ADDRESS"][0],)).fetchall()
+        " join (values ('EMAIL_ADDRESS', %s, 'email'), ('IN_MOBILE', %s, 'phone')) k(code, label, kind)"
+        "   on d.code = k.code or (d.code is null and d.name = k.label)"  # ingest reuses a manual category
+        " where a.revoked_at is null and (k.kind = 'email' or %s) group by s.agent_id",
+        (CATEGORIES["EMAIL_ADDRESS"][0], CATEGORIES["IN_MOBILE"][0], phone is not None)).fetchall()
     for r in rows:
-        c.execute("insert into find_jobs (case_id, agent_id, identifier_enc, locations) values (%s, %s, %s, %s)",
-                  (case_id, r["agent_id"], crypto.encrypt(tenant_id, email.strip().lower()), json.dumps(r["locations"])))
+        c.execute("insert into find_jobs (case_id, agent_id, identifier_enc, phone_enc, locations) values (%s, %s, %s, %s, %s)",
+                  (case_id, r["agent_id"], crypto.encrypt(tenant_id, email.strip().lower()),
+                   phone and crypto.encrypt(tenant_id, phone), json.dumps(r["locations"])))
     return len(rows)
+
+
+def normalise_phone(raw: str) -> str:
+    """An Indian mobile number as its 10 digits, or ValueError."""
+    digits = re.sub(r"\D", "", raw)
+    if len(digits) == 12 and digits.startswith("91"):
+        digits = digits[2:]
+    elif len(digits) == 11 and digits.startswith("0"):
+        digits = digits[1:]
+    if not re.fullmatch(r"[6-9]\d{9}", digits):
+        raise ValueError("not an Indian mobile number")
+    return digits
 
 
 def case_find(c, case_id) -> dict:
     jobs = c.execute("select j.id, j.action, a.name as agent, j.status, j.error, j.created_at, j.done_at,"
                      " j.file_sha256, j.file_bytes from find_jobs j"
                      " join agents a on a.id = j.agent_id where j.case_id = %s order by j.created_at", (case_id,)).fetchall()
-    matches = c.execute("select m.system_id, s.name as system, s.erase_enabled, j.action, m.location, m.matches,"
-                        " m.categories, m.found_at"
+    matches = c.execute("select m.system_id, s.name as system, s.erase_enabled, j.action, m.location, m.id_kind,"
+                        " m.matches, m.categories, m.found_at"
                         " from case_matches m join systems s on s.id = m.system_id join find_jobs j on j.id = m.job_id"
                         " where m.case_id = %s order by j.action, s.name, m.location", (case_id,)).fetchall()
     for m in matches:
@@ -99,7 +119,7 @@ def prepare_copy(case_id: UUID, user: User = Depends(require(OWNER, DPO))):
 def _follow_up(case_id: UUID, user: User, action: str) -> dict:
     kind, limit, what = FOLLOW_UP[action]
     with tenant_tx(user) as c:
-        case = c.execute("select id, kind, requester_enc from cases where id = %s and status = 'open' for update",
+        case = c.execute("select id, kind, requester_enc, phone_enc from cases where id = %s and status = 'open' for update",
                          (case_id,)).fetchone()
         if not case:
             raise HTTPException(404, "no such open case")
@@ -110,7 +130,7 @@ def _follow_up(case_id: UUID, user: User, action: str) -> dict:
             raise HTTPException(409, f"{what} is already waiting for the agent")
         rows = c.execute(
             "select j.agent_id, jsonb_agg(jsonb_build_object('source', s.source, 'location', m.location,"
-            " 'expected', m.matches) order by s.source, m.location) as locations"
+            " 'kind', m.id_kind, 'expected', m.matches) order by s.source, m.location, m.id_kind) as locations"
             " from case_matches m join find_jobs j on j.id = m.job_id join systems s on s.id = m.system_id"
             " join agents a on a.id = j.agent_id"
             " join case_tasks t on t.case_id = m.case_id and t.system_id = s.id and t.status = 'open'"
@@ -124,10 +144,10 @@ def _follow_up(case_id: UUID, user: User, action: str) -> dict:
                                 if action == "erase" else "nothing to copy: the search found no records on open tasks")
         email = crypto.decrypt(user.tenant_id, case["requester_enc"])
         for r in rows:
-            c.execute("insert into find_jobs (case_id, agent_id, action, identifier_enc, locations)"
-                      " values (%s, %s, %s, %s, %s)",
+            c.execute("insert into find_jobs (case_id, agent_id, action, identifier_enc, phone_enc, locations)"
+                      " values (%s, %s, %s, %s, %s, %s)",
                       (case_id, r["agent_id"], action, crypto.encrypt(user.tenant_id, email.strip().lower()),
-                       json.dumps(r["locations"])))
+                       case["phone_enc"], json.dumps(r["locations"])))
     return {"jobs": len(rows), "locations": sum(len(r["locations"]) for r in rows)}
 
 
@@ -135,13 +155,38 @@ def _follow_up(case_id: UUID, user: User, action: str) -> dict:
 def find_again(case_id: UUID, user: User = Depends(require(OWNER, DPO))):
     """Search again (e.g. after connecting a new system). Earlier unfinished jobs expire."""
     with tenant_tx(user) as c:
-        case = c.execute("select id, requester_enc from cases where id = %s and status = 'open'", (case_id,)).fetchone()
-        if not case:
-            raise HTTPException(404, "no such open case")
-        c.execute("update find_jobs set status = 'expired', identifier_enc = null"
-                  " where case_id = %s and action = 'find' and status in ('pending', 'claimed')", (case_id,))
-        n = enqueue_jobs(c, user.tenant_id, case_id, crypto.decrypt(user.tenant_id, case["requester_enc"]))
-    return {"jobs": n}
+        return {"jobs": _search_again(c, user, case_id)}
+
+
+class PhoneIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    phone: Annotated[str, Field(max_length=20)]
+
+
+@router.post("/cases/{case_id}/phone")
+def add_phone(case_id: UUID, body: PhoneIn, user: User = Depends(require(OWNER, DPO))):
+    """Also match the requester by mobile number. The person adding it vouches for it: the email code
+    proves only the email, so check the person's identity before adding their phone."""
+    try:
+        phone = normalise_phone(body.phone)
+    except ValueError as e:
+        raise HTTPException(422, str(e))
+    with tenant_tx(user) as c:
+        if not c.execute("update cases set phone_enc = %s where id = %s and status = 'open'"
+                         " and kind in ('access', 'correction', 'erasure') returning id",
+                         (crypto.encrypt(user.tenant_id, phone), case_id)).fetchone():
+            raise HTTPException(404, "no such open access, correction or erasure case")
+        return {"jobs": _search_again(c, user, case_id)}
+
+
+def _search_again(c, user: User, case_id) -> int:
+    case = c.execute("select id, requester_enc, phone_enc from cases where id = %s and status = 'open'", (case_id,)).fetchone()
+    if not case:
+        raise HTTPException(404, "no such open case")
+    c.execute("update find_jobs set status = 'expired', identifier_enc = null, phone_enc = null"
+              " where case_id = %s and action = 'find' and status in ('pending', 'claimed')", (case_id,))
+    phone = crypto.decrypt(user.tenant_id, case["phone_enc"]) if case["phone_enc"] else None
+    return enqueue_jobs(c, user.tenant_id, case_id, crypto.decrypt(user.tenant_id, case["requester_enc"]), phone)
 
 
 # ---- agent endpoints (signed) -----------------------------------------------------------
@@ -156,19 +201,21 @@ async def claim(request: Request):
 def _claim(agent: User) -> list[dict]:
     agent_id = agent.sub.removeprefix("agent:")
     with tenant_tx(agent) as c:
-        c.execute("update find_jobs set status = 'expired', identifier_enc = null"
+        c.execute("update find_jobs set status = 'expired', identifier_enc = null, phone_enc = null"
                   " where agent_id = %s and status in ('pending', 'claimed') and expires_at < now()", (agent_id,))
         rows = c.execute(
             "update find_jobs set status = 'claimed', claimed_at = now() where agent_id = %s and ("
             f" status = 'pending' or (status = 'claimed' and claimed_at < now() - interval '{CLAIM_TIMEOUT}'))"
-            " returning id, action, identifier_enc, locations", (agent_id,)).fetchall()
+            " returning id, action, identifier_enc, phone_enc, locations", (agent_id,)).fetchall()
     return [{"id": r["id"], "action": r["action"], "email": crypto.decrypt(agent.tenant_id, r["identifier_enc"]),
+             **({"phone": crypto.decrypt(agent.tenant_id, r["phone_enc"])} if r["phone_enc"] else {}),
              "locations": r["locations"]} for r in rows]
 
 
 class MatchIn(Strict):
     source: Annotated[str, Field(min_length=1, max_length=200)]
     location: Annotated[str, Field(min_length=1, max_length=500)]
+    kind: Literal["email", "phone"] = "email"   # which identifier matched here
     count: Annotated[int, Field(ge=0, le=100_000_000)]
     categories: Annotated[list[Category], Field(max_length=len(CATEGORIES))] = []   # kinds of data with the person
 
@@ -211,23 +258,27 @@ def _result(agent: User, job_id: UUID, res: ResultIn) -> dict:
             raise HTTPException(409, "no claimed job with that id for this agent")
         if res.file and job["action"] != "export":
             raise HTTPException(422, "only an access copy has a file")
-        asked = {(loc["source"], loc["location"]) for loc in job["locations"]}
+        asked = {_key(loc["source"], loc) for loc in job["locations"]}
         systems = {r["source"]: r["id"] for r in c.execute(
             "select id, source from systems where agent_id = %s", (agent_id,)).fetchall()}
         for m in res.matches:
-            if (m.source, m.location) not in asked:   # answers only what was asked
+            if (m.source, m.location, m.kind) not in asked:   # answers only what was asked
                 raise HTTPException(422, "match for a location that was not in the job")
-            c.execute("insert into case_matches (case_id, job_id, system_id, location, matches, categories)"
-                      " values (%s, %s, %s, %s, %s, %s)",
-                      (job["case_id"], job_id, systems[m.source], m.location, m.count, sorted(set(m.categories))))
-        c.execute("update find_jobs set status = 'done', done_at = now(), identifier_enc = null, error = %s,"
+            c.execute("insert into case_matches (case_id, job_id, system_id, location, id_kind, matches, categories)"
+                      " values (%s, %s, %s, %s, %s, %s, %s)",
+                      (job["case_id"], job_id, systems[m.source], m.location, m.kind, m.count, sorted(set(m.categories))))
+        c.execute("update find_jobs set status = 'done', done_at = now(), identifier_enc = null, phone_enc = null, error = %s,"
                   " file_sha256 = %s, file_bytes = %s where id = %s",
                   (res.error, res.file and res.file.sha256, res.file and res.file.bytes, job_id))
         job["file"] = res.file
-        job["kinds"] = {(m.source, m.location): m.categories for m in res.matches}
-        _settle_tasks(c, agent_id, job, {(m.source, m.location): m.count for m in res.matches}, systems)
+        job["kinds"] = {(m.source, m.location, m.kind): m.categories for m in res.matches}
+        _settle_tasks(c, agent_id, job, {(m.source, m.location, m.kind): m.count for m in res.matches}, systems)
         mark_ready(c, agent.tenant_id, job["case_id"])
     return {"matches": len(res.matches)}
+
+
+def _key(source: str, loc: dict) -> tuple:
+    return source, loc["location"], loc.get("kind", "email")
 
 
 def _settle_tasks(c, agent_id: str, job: dict, got: dict, systems: dict) -> None:
@@ -237,15 +288,16 @@ def _settle_tasks(c, agent_id: str, job: dict, got: dict, systems: dict) -> None
     for loc in job["locations"]:
         by_source.setdefault(loc["source"], []).append(loc)
     for source, locs in by_source.items():
-        answered = [(x, got[(source, x["location"])]) for x in locs if (source, x["location"]) in got]
-        where = ", ".join(f"{x['location']} ({n})" for x, n in answered if n)
+        answered = [(x, got[_key(source, x)]) for x in locs if _key(source, x) in got]
+        where = ", ".join(f"{x['location']} ({n}{', by phone' if x.get('kind') == 'phone' else ''})"
+                          for x, n in answered if n)
         total = sum(n for _, n in answered)
         finished = len(answered) == len(locs)
         if job["action"] == "find":
             if finished and total == 0:
                 status, note = "not_found", f"Searched {len(locs)} places automatically: this person was not found."
             elif total:
-                kinds = sorted({CATEGORIES[k][0] for x, n in answered if n for k in job["kinds"].get((source, x["location"]), [])})
+                kinds = sorted({CATEGORIES[k][0] for x, n in answered if n for k in job["kinds"].get(_key(source, x), [])})
                 status, note = "open", (f"Found {total} records automatically in: {where}."
                                         + (f" Data held with them: {', '.join(kinds)}." if kinds else ""))
             else:

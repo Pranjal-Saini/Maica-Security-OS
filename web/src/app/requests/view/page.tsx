@@ -8,12 +8,12 @@ import { Loading, Status, fmt, useApiData } from "@/components/ui-bits";
 import { canAny, useSession } from "@/lib/session";
 
 type Task = { id: string; system: string; owner_email: string | null; status: string; note: string | null; done_by: string | null; done_at: string | null };
-type Case = { id: string; kind: string; status: string; requester: string; details?: string; response?: string | null;
+type Case = { id: string; kind: string; status: string; requester: string; phone?: string; details?: string; response?: string | null;
   created_at: string; verified_at: string | null; due_at: string | null; closed_at: string | null; ready_at: string | null;
   overdue: boolean; tasks: Task[]; draft?: string;
   find?: { jobs: { id: string; action: Action; agent: string; status: string; error: string | null; done_at: string | null;
                    file_sha256: string | null; file_bytes: number | null }[];
-           matches: { system: string; erase_enabled: boolean; action: Action; location: string; matches: number; categories: string[] }[] } };
+           matches: { system: string; erase_enabled: boolean; action: Action; location: string; matches: number; categories: string[]; id_kind: "email" | "phone" }[] } };
 type Action = "find" | "erase" | "export";
 const JOB = { find: ["search", "searching"], erase: ["erasure", "erasing"], export: ["copy", "copying"] } as const;
 
@@ -42,7 +42,7 @@ export default function RequestView() {
     <div className="space-y-4">
       <h1 className="text-2xl font-semibold capitalize">{c.kind} request <Status value={c.status} />{c.overdue && <> <Status value="overdue" /></>}</h1>
       <Card><CardContent className="grid gap-2 pt-6 text-sm md:grid-cols-2">
-        <div>From: <strong>{c.requester}</strong></div>
+        <div>From: <strong>{c.requester}</strong>{c.phone && <> · phone <strong>{c.phone}</strong></>}</div>
         <div>Due: {fmt(c.due_at)}</div>
         <div>Received: {fmt(c.created_at)} · verified {fmt(c.verified_at)}</div>
         <div>Closed: {fmt(c.closed_at)}</div>
@@ -54,8 +54,13 @@ export default function RequestView() {
         <Card data-testid="find">
           <CardHeader className="flex flex-row items-center justify-between">
             <CardTitle>Where this person&apos;s data was found</CardTitle>
-            {closer && c.status === "open" && <Button size="sm" variant="outline"
-              onClick={() => act(s.api(`/cases/${c.id}/find`, { method: "POST" }))}>Search again</Button>}
+            {closer && c.status === "open" && <span className="flex gap-1">
+              {["access", "correction", "erasure"].includes(c.kind) && <Button size="sm" variant="outline" onClick={() => {
+                const phone = prompt("The requester's mobile number. The email code doesn't prove the phone: check the person's identity before adding it.", c.phone ?? "");
+                if (phone) act(s.api(`/cases/${c.id}/phone`, { method: "POST", body: JSON.stringify({ phone }) }));
+              }}>{c.phone ? "Change phone" : "Match by phone too"}</Button>}
+              <Button size="sm" variant="outline"
+                onClick={() => act(s.api(`/cases/${c.id}/find`, { method: "POST" }))}>Search again</Button></span>}
           </CardHeader>
           <CardContent className="space-y-2 text-sm">
             <p className="text-muted-foreground">Your scanner agents search the places where they found email addresses for this requester&apos;s email, inside your network. Only the number of matching records comes back.</p>
@@ -70,6 +75,7 @@ export default function RequestView() {
                   SHA-256 <code className="text-xs" title={j.file_sha256}>{j.file_sha256.slice(0, 12)}…</code>)</span>}</div>))}
             {found.map((m, i) => (
               <div key={i} data-testid="match"><strong>{m.matches}</strong> record{m.matches === 1 ? "" : "s"} in {m.system} at <code className="text-xs">{m.location}</code>
+                {m.id_kind === "phone" && <span> by phone</span>}
                 {m.categories.length > 0 && <span> · with {m.categories.join(", ")}</span>}
                 {c.kind === "erasure" && <span className="text-muted-foreground"> · {m.erase_enabled ? "the agent can erase these" : "erase by hand (agent erasure is off for this system)"}</span>}</div>))}
             {erased.map((m, i) => (

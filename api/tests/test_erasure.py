@@ -53,7 +53,7 @@ def test_erasure_runs_itself_after_dpo_approval(client, tenant):
 
     [job] = post(crm, "/agent/v1/jobs/claim", {}).json()
     assert job["action"] == "erase" and job["email"] == requester.lower()
-    assert job["locations"] == [{"source": "CRM db", "location": "crm.customers.email", "expected": 2}]
+    assert job["locations"] == [{"source": "CRM db", "location": "crm.customers.email", "kind": "email", "expected": 2}]
     post(crm, f"/agent/v1/jobs/{job['id']}/result", {"matches": [{"source": "CRM db", "location": "crm.customers.email", "count": 2}]})
     _, t = tasks(client, tenant, case_id)
     assert t["CRM db"]["status"] == "done" and t["CRM db"]["note"].startswith("Erased 2 records automatically")

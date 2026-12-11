@@ -139,6 +139,9 @@ def _view(user: User, case: dict, tasks=None) -> dict:
     full = bool(user.roles & {OWNER, DPO})  # Analysts and others see masked identity
     out = {k: case[k] for k in ("id", "kind", "status", "created_at", "verified_at", "due_at", "closed_at", "ready_at")}
     out["requester"] = email if full else crypto.mask_email(email)
+    if case.get("phone_enc"):
+        phone = crypto.decrypt(user.tenant_id, case["phone_enc"])
+        out["phone"] = phone if full else "******" + phone[-4:]
     if full:
         out["details"] = crypto.decrypt(user.tenant_id, case["details_enc"]) if case["details_enc"] else ""
         out["response"] = crypto.decrypt(user.tenant_id, case["response_enc"]) if case["response_enc"] else None
