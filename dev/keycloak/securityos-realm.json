@@ -76,6 +76,28 @@
       "attributes": {"tenant_id": ["00000000-0000-0000-0000-000000000001"]},
       "credentials": [{"type": "password", "value": "dev", "temporary": false}],
       "realmRoles": ["auditor"]
+    },
+    {
+      "username": "owner@e2e.test",
+      "email": "owner@e2e.test",
+      "emailVerified": true,
+      "firstName": "E2E",
+      "lastName": "Owner",
+      "enabled": true,
+      "attributes": {"tenant_id": ["00000000-0000-0000-0000-0000000000e2"]},
+      "credentials": [{"type": "password", "value": "dev", "temporary": false}],
+      "realmRoles": ["owner", "dpo"]
+    },
+    {
+      "username": "auditor@e2e.test",
+      "email": "auditor@e2e.test",
+      "emailVerified": true,
+      "firstName": "E2E",
+      "lastName": "Auditor",
+      "enabled": true,
+      "attributes": {"tenant_id": ["00000000-0000-0000-0000-0000000000e2"]},
+      "credentials": [{"type": "password", "value": "dev", "temporary": false}],
+      "realmRoles": ["auditor"]
     }
   ]
 }

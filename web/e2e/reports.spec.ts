@@ -3,7 +3,7 @@ import { login } from "./helpers";
 
 test("owner files evidence and checks the activity log", async ({ page }) => {
   const tag = Date.now();
-  await login(page, "owner@demo.test");
+  await login(page, "owner");
   await page.getByRole("link", { name: "Audit & reports" }).click();
 
   await page.getByLabel("Title").fill(`Mailer DPA ${tag}`);

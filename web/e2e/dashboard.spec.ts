@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 import { login } from "./helpers";
 
 test("owner signs in, sees readiness and runs a breach drill", async ({ page }) => {
-  await login(page, "owner@demo.test");
+  await login(page, "owner");
   await expect(page.getByTestId("duty-breach")).toBeVisible();
 
   await page.getByRole("link", { name: "Breaches" }).click();
@@ -20,7 +20,7 @@ test("owner signs in, sees readiness and runs a breach drill", async ({ page }) 
 });
 
 test("auditor can read but not report breaches", async ({ page }) => {
-  await login(page, "auditor@demo.test");
+  await login(page, "auditor");
   await page.getByRole("link", { name: "Breaches" }).click();
   await expect(page.getByRole("heading", { name: "Breaches and incidents" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Start breach response" })).toHaveCount(0);

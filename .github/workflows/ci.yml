@@ -102,6 +102,7 @@ jobs:
           until docker compose -f ../docker-compose.yml exec -T postgres pg_isready -h 127.0.0.1 -U sos_owner -d securityos; do sleep 2; done  # TCP: the init-time server is socket-only
           uv run python -m app.cli migrate
           uv run python -m app.cli create-tenant "Demo Co" --id 00000000-0000-0000-0000-000000000001
+          uv run python -m app.cli create-tenant "E2E tests" --id 00000000-0000-0000-0000-0000000000e2
           nohup uv run uvicorn app.main:app --port 8000 > ../api.log 2>&1 &
           curl -sf --retry 30 --retry-connrefused --retry-delay 2 http://localhost:8000/healthz
       - name: Serve the export and wait for Keycloak

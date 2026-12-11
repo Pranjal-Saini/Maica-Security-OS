@@ -2,9 +2,11 @@
 
 python -m app.cli migrate
 python -m app.cli create-tenant "Demo Co" [--id UUID]
+python -m app.cli purge-tenant-data <tenant-uuid> --yes   # wipes a tenant's data, keeps the tenant and its audit log
 SOS_MASTER_KEY=<old> SOS_NEW_MASTER_KEY=<new> python -m app.cli rotate-master-key   # keys never on the command line
 """
 import argparse
+import graphlib
 import os
 from pathlib import Path
 
@@ -42,6 +44,27 @@ def create_tenant(name, tenant_id=None, dsn=OWNER_DSN):
         return str(row[0])
 
 
+def purge_tenant_data(tenant_id, dsn=OWNER_DSN):
+    """Delete every row a tenant owns, children before parents. Keeps the tenant row and its
+    audit log (append-only), so the purge itself stays on the tenant's hash chain."""
+    with psycopg.connect(dsn) as c:
+        c.execute("select set_config('app.actor', 'cli:purge', true), set_config('app.tenant_id', %s, true)",
+                  (tenant_id,))
+        if not c.execute("select 1 from tenants where id = %s", (tenant_id,)).fetchone():
+            raise SystemExit(f"no tenant {tenant_id}")
+        tables = {r[0] for r in c.execute(
+            "select c.relname from pg_class c join pg_attribute a on a.attrelid = c.oid and a.attname = 'tenant_id'"
+            " where c.relkind = 'r' and c.relnamespace = 'public'::regnamespace and c.relname <> 'audit_log'")}
+        order = graphlib.TopologicalSorter({t: set() for t in tables})
+        for child, parent in c.execute("select conrelid::regclass::text, confrelid::regclass::text"
+                                       " from pg_constraint where contype = 'f' and conrelid <> confrelid"):
+            if child in tables and parent in tables:
+                order.add(parent, child)  # delete the child first
+        counts = {t: c.execute(sql.SQL("delete from {} where tenant_id = %s").format(sql.Identifier(t)),  # nosemgrep: python.sqlalchemy.security.sqlalchemy-execute-raw-query.sqlalchemy-execute-raw-query
+                               (tenant_id,)).rowcount for t in order.static_order()}
+        return {t: n for t, n in counts.items() if n}
+
+
 if __name__ == "__main__":
     p = argparse.ArgumentParser()
     sub = p.add_subparsers(dest="cmd", required=True)
@@ -49,10 +72,17 @@ if __name__ == "__main__":
     t = sub.add_parser("create-tenant")
     t.add_argument("name")
     t.add_argument("--id")
+    pg = sub.add_parser("purge-tenant-data", help="delete all of one tenant's data (not the tenant or its audit log)")
+    pg.add_argument("tenant_id")
+    pg.add_argument("--yes", action="store_true", help="required: confirms the delete")
     sub.add_parser("rotate-master-key", help="re-encrypt everything under SOS_NEW_MASTER_KEY")
     a = p.parse_args()
     if a.cmd == "migrate":
         migrate()
+    elif a.cmd == "purge-tenant-data":
+        if not a.yes:
+            raise SystemExit("this deletes all of the tenant's data; add --yes to confirm")
+        print(purge_tenant_data(a.tenant_id) or "nothing to delete")
     elif a.cmd == "rotate-master-key":
         from . import crypto, rekey
         print(rekey.rekey(OWNER_DSN, crypto.parse_master(os.environ.get("SOS_MASTER_KEY")),

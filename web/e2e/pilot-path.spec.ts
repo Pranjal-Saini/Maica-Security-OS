@@ -5,7 +5,7 @@ import { login } from "./helpers";
 test("owner completes the pilot setup steps in the UI", async ({ page }) => {
   page.on("dialog", (d) => d.accept(d.type() === "prompt" ? "24" : undefined));  // confirm() on publish; overlap hours
   const tag = Date.now();
-  await login(page, "owner@demo.test");
+  await login(page, "owner");
 
   // 1. Assessment: answer everything, save; on return the answers are pre-filled.
   await page.getByRole("link", { name: "Assessment", exact: true }).click();

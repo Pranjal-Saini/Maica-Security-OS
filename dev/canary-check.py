@@ -56,8 +56,8 @@ def call(method: str, path: str, token: str, body: dict | None = None):
         return json.loads(r.read() or "null")
 
 
-def owner_token() -> str:  # dev realm only: direct grant for the dev owner
-    data = b"grant_type=password&client_id=sos-web&username=owner@demo.test&password=dev"
+def owner_token() -> str:  # dev realm only: direct grant for the test tenant owner
+    data = b"grant_type=password&client_id=sos-web&username=owner@e2e.test&password=dev"
     with urllib.request.urlopen(urllib.request.Request(f"{KEYCLOAK}/protocol/openid-connect/token", data=data)) as r:
         return json.loads(r.read())["access_token"]
 

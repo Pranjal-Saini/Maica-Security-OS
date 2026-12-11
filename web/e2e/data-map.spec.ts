@@ -3,7 +3,7 @@ import { login } from "./helpers";
 
 test("processors, the flow picture and the inventory", async ({ page }) => {
   const tag = Date.now();
-  await login(page, "owner@demo.test");
+  await login(page, "owner");
   await page.getByRole("link", { name: "Data map", exact: true }).click();
 
   // A processor abroad with no contract, then a purpose that shares data with it.
@@ -40,7 +40,7 @@ test("processors, the flow picture and the inventory", async ({ page }) => {
 });
 
 test("integrations show the catalogue, system health and the Docker command", async ({ page }) => {
-  await login(page, "owner@demo.test");
+  await login(page, "owner");
   await page.getByRole("link", { name: "Integrations" }).click();
   await expect(page.getByTestId("catalogue-item").filter({ hasText: "PostgreSQL" })).toContainText("available");
   await expect(page.getByTestId("catalogue-item").filter({ hasText: "MongoDB" })).toContainText("coming later");

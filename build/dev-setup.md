@@ -18,6 +18,7 @@ export SOS_MASTER_KEY=$(python -c "import os,base64;print(base64.b64encode(os.ur
 export SOS_WEBHOOK_ALLOW_PRIVATE=1   # dev only: lets webhooks hit localhost
 uv run python -m app.cli migrate
 uv run python -m app.cli create-tenant "Demo Co" --id 00000000-0000-0000-0000-000000000001
+uv run python -m app.cli create-tenant "E2E tests" --id 00000000-0000-0000-0000-0000000000e2  # browser tests and canary sign in here
 uv run uvicorn app.main:app --reload # API on :8000, docs at http://localhost:8000/docs
 uv run python -m app.outbox         # second terminal: delivers webhooks and emails
 ```
@@ -33,7 +34,7 @@ cd api && uv run pytest -q           # needs the Postgres container; makes a fre
 curl -s -d "grant_type=password&client_id=sos-web&username=owner@demo.test&password=dev" \
   http://localhost:8080/realms/securityos/protocol/openid-connect/token
 ```
-Dev users (password `dev`, tenant `…0001`): `owner@demo.test` (owner, dpo), `auditor@demo.test` (auditor). Keycloak admin console: http://localhost:8080, `admin` / `admin`.
+Dev users (password `dev`, tenant `…0001`): `owner@demo.test` (owner, dpo), `auditor@demo.test` (auditor). Browser tests and the canary use `owner@e2e.test` and `auditor@e2e.test` (tenant `…00e2`), so their made-up rows stay out of the demo account. After pulling realm changes, run `docker compose up -d --force-recreate keycloak` (the realm is imported only into a fresh container). Keycloak admin console: http://localhost:8080, `admin` / `admin`.
 
 ## Scanner agent
 ```sh
@@ -139,5 +140,7 @@ See [Agent compromise and key rotation](../runbooks/agent-compromise-and-key-rot
 
 ## Reset
 `docker compose down -v` deletes the database volume; then run `migrate` and `create-tenant` again.
+
+To empty one tenant and keep everything else: `uv run python -m app.cli purge-tenant-data <tenant id> --yes` in `api/`. It deletes all the tenant's rows except the tenant itself and its audit log, which records the deletes. For example, clear leftover test rows with tenant `00000000-0000-0000-0000-0000000000e2`.
 
 Related: [Build log: Week 1 platform base](2026-12-06-week1-platform-base.md), [Build log: Week 2 data map](2026-12-06-week2-data-map.md), [Build log: Week 3 notices, consent and rights](2026-12-06-week3-consent-rights.md), [Scanner agent](../architecture/scanner-agent.md), [Compliance graph schema](../architecture/compliance-graph-schema.md)

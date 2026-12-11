@@ -142,3 +142,23 @@ def test_readiness_endpoints(client, tenant):
     assert r.status_code == 201 and r.json()["score"] == 0 and len(r.json()["gaps"]) == len(QUESTIONS)
     latest = client.get("/readiness/assessments/latest", headers=token(tenant, "auditor")).json()
     assert latest["id"] == r.json()["id"]
+
+
+def test_purge_tenant_data_clears_one_tenant_and_keeps_its_audit_chain(client, tenant):
+    other = cli.create_tenant("other", dsn=TEST_DSN)
+    h, o = token(tenant, "owner"), token(other, "owner")
+    s = client.post("/graph/systems", json=SYSTEM, headers=h).json()
+    c = client.post("/graph/data-categories", json={"name": "PAN", "sensitivity": "high"}, headers=h).json()
+    p = client.post("/graph/purposes", json={"name": "KYC", "legal_basis": "legal_obligation"}, headers=h).json()
+    edge = {"system_id": s["id"], "data_category_id": c["id"], "purpose_id": p["id"]}
+    assert client.post("/graph/processing-activities", json=edge, headers=h).status_code == 201  # child row: FK order
+    client.post("/graph/systems", json=SYSTEM, headers=o)
+
+    assert cli.purge_tenant_data(tenant, dsn=TEST_DSN) == {
+        "processing_activities": 1, "systems": 1, "data_categories": 1, "purposes": 1}
+    assert client.get("/graph/systems", headers=h).json() == []
+    assert len(client.get("/graph/systems", headers=o).json()) == 1          # the other tenant is untouched
+    assert client.get("/audit", headers=h).json()[0]["op"] == "DELETE"      # the purge is on the chain
+    assert client.get("/audit/verify", headers=h).json()["ok"] is True
+    with pytest.raises(SystemExit):
+        cli.purge_tenant_data("00000000-0000-0000-0000-00000000dead", dsn=TEST_DSN)

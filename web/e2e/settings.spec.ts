@@ -3,7 +3,7 @@ import { login } from "./helpers";
 
 test("owner records the DPO and manages an API key", async ({ page }) => {
   const tag = Date.now();
-  await login(page, "owner@demo.test");
+  await login(page, "owner");
   await page.getByRole("link", { name: "Settings" }).click();
 
   await page.getByLabel("DPO email").fill(`dpo-${tag}@demo.test`);

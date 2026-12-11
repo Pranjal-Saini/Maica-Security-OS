@@ -3,7 +3,7 @@ import { login } from "./helpers";
 
 test("vendor risk drops after the contract and questionnaire", async ({ page }) => {
   const name = `Vendor ${Date.now()}`;
-  await login(page, "owner@demo.test");
+  await login(page, "owner");
   await page.getByRole("link", { name: "Data map", exact: true }).click();
   await page.getByLabel("Processor name").fill(name);
   await page.locator("#proccountry").fill("IN");
