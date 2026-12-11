@@ -4,7 +4,7 @@ date: 2026-12-11
 tags: [security-os, plan, todo]
 aliases: [Todo, Backlog]
 ---
-
+	
 # To-do list
 
 What's done, what's next, and what's waiting on someone else. Updated 11 Dec 2026 (evening). Written in plain words so anyone on the team can follow it. Each item says *what* it is and *why* it matters.
@@ -34,17 +34,19 @@ What's done, what's next, and what's waiting on someone else. Updated 11 Dec 202
   - browser tests and the canary use their own account, and a command clears one account's data;
   - the agent prepares the copy for an access request on the client's server;
   - whole-email matching in files, the kinds of data found with the person, and matching by phone (added by a DPO).
+- [x] **Testing rules, ML checkpoint, and four improvements** (11 Dec, [build log](../build/2026-12-11-rules-and-checkpoints.md)):
+  - [testing rules](../runbooks/testing-rules.md), one command for every check (`bash dev/checkpoint.sh`), and accuracy floors for the detector;
+  - blanking personal fields when a row can't be deleted, and erasing in files and S3 ([D75](decision-log.md));
+  - security alerts become breach candidates ([D76](decision-log.md));
+  - a policy library with staff acknowledgement ([D77](decision-log.md));
+  - the weekly summary email on its own timer.
 
 ## Next up (we can do these ourselves)
-1. **Clear the demo account once** with `purge-tenant-data`. It also removes the demo assessment, notices, sites, settings and agents, so it waits for Pranjal's go-ahead.
-2. **More ways to erase.**
-   - Anonymise (blank out the personal fields) instead of deleting, for records that other records depend on.
-   - Erase in files and S3, not only databases.
-3. **Correction requests.** The agent would need to know which field to change and the new value. It needs a short design first.
-4. **Policy library and staff acknowledgement** (Phase 2 card): store policies, and have staff confirm they've read them, with a record kept as evidence.
-5. **Security alerts as breach candidates** (Phase 2 card): accept alerts from the client's security tools over a signed link and turn them into draft breach records, so the 72-hour clock starts on time.
-6. **Optional AI assistant:** off by default, sends only descriptions (never personal data), helps the DPO draft notices and answers.
-7. **Run the weekly summary email on a timer.** It works, but someone has to start it by hand until there's a scheduler (comes with production servers).
+1. **Check the new screens in a browser.** Restart the API so it has the new endpoints, click through the alerts queue and the Policies page, and add browser tests for both.
+2. **Better name detection** (the detector's weak spot): try spaCy's larger English model or one trained on Indian names, and compare on the scoreboard ([testing rules](../runbooks/testing-rules.md)).
+3. **Policy reminders:** remind staff who haven't confirmed a policy, and add the confirmation numbers to the evidence pack.
+4. **Correction requests by the agent:** design ready, waiting for a decision ([open question 21](open-questions.md)).
+5. **Optional AI writing help:** waiting for decisions on scope, cost and keys ([open question 22](open-questions.md)).
 
 ## Waiting on someone else
 | Item | Waiting on | Where it's tracked |
@@ -57,6 +59,7 @@ What's done, what's next, and what's waiting on someone else. Updated 11 Dec 202
 | "Consent Manager ready" | the government to publish how Consent Managers connect | [Open question 18](open-questions.md) |
 | Billing | a pricing decision | [Open question 19](open-questions.md) |
 | Masking data in client systems | a decision: reuse the new opt-in erasure switch, give recommendations only, or leave it to the client's tools | [Open question 20](open-questions.md) |
+| Clearing the demo account | not doing: Pranjal decided to keep it (11 Dec) | — |
 | Push the commits to GitHub | Pranjal's go-ahead (nothing since 7 Dec has been pushed) | — |
 
 ## Not planned (only if asked)

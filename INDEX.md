@@ -46,6 +46,7 @@ Picking up the work? Start with the [Handoff](handoff.md): current state, how to
 - [Build log: later-phase cards, 8 Dec 2026](build/2026-12-08-later-phases.md): the Phase 2 and 3 cards, starting with the vendor hub.
 - [Build log: rights requests that run themselves, 11 Dec 2026](build/2026-12-11-automatic-rights.md): tasks close from the agent's search; the agent erases records after a DPO approves, where switched on.
 - [Build log: test account, access copies and better matching, 11 Dec 2026](build/2026-12-11-copies-and-matching.md): tests get their own account; the agent prepares access copies on the client's server; whole-email, kinds-of-data and phone matching.
+- [Build log: testing rules, ML checkpoint and four improvements, 11 Dec 2026](build/2026-12-11-rules-and-checkpoints.md): testing rules, the detector scoreboard, erasing more ways, security alerts, policies, the digest timer.
 - [Dev setup](build/dev-setup.md): run the stack, the agent, tests and tokens locally.
 
 ## Runbooks

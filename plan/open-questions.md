@@ -1,7 +1,7 @@
 ---
 title: Open questions
 date: 2026-11-24
-updated: 2026-12-06
+updated: 2026-12-11
 tags: [security-os, plan, decisions]
 ---
 
@@ -25,6 +25,16 @@ Logged from a full read of the vault on 6 Dec 2026. Each item needs a decision (
 18. **Consent Manager ready.** The wireframe's Consent card asks for it. DPDP lets people give or withdraw consent through a registered Consent Manager, but no interface for Consent Managers is published yet. Build an intake (`source = 'consent_manager'`) once a spec exists, or treat "ready" as a sales claim only after legal review? See [Feature coverage](../product/feature-coverage.md#consent-manager-note).
 19. **Billing.** The Settings card lists billing, but pricing isn't decided. The screen says billing isn't set up during the pilot. Needs a pricing model before anything is built.
 20. **Masking and encryption (P2 card).** Masking or tokenising data in client systems means the agent writes to them, but the agent is read-only by design (CLAUDE.md non-negotiable, [scanner agent](../architecture/scanner-agent.md)). Options: reuse the opt-in agent write switch built for erasure ([D72](decision-log.md)), recommendations only (what to mask, where), or leave it to the client's database tools. Needs a decision before building.
+21. **Correction requests by the agent (design, 11 Dec 2026).** Today a correction request is done by hand. Proposed way for the agent to do it, in plain words:
+    - The person's request says what's wrong in free text. The agent can't safely guess which field that means, so **a DPO decides**. On the case, for each place where the search found the person, the DPO picks the column to fix and types the right value.
+    - It's switched on separately from erasure, with `actions = ["correct"]` and the same separate write login (`write_dsn`). Databases only at first.
+    - The agent checks again before changing anything (same number of rows as the search, no more than 100). It changes that one column and reports how many rows it changed.
+    - The new value is personal data, so it travels encrypted on the job and is wiped from our side once the job ends, like the requester's email (D70).
+    - **The old value never comes to us.** The agent writes a small receipt (old value, new value, time) to `export_dir` on the client's server, the same way as access copies (D73). We keep only its fingerprint. That gives the client proof and a way to undo a mistake.
+
+    Decide: is "the DPO picks the column and types the value" right, or should requesters fill in a form (field and new value) that the DPO then approves? And may the agent change data at all, beyond erasure (see D72)?
+22. **Optional AI writing help (to-do item).** CLAUDE.md allows Claude API calls only if switched on, off by default, and sending descriptions only. Before building: which tasks first (drafting the reply to a rights request, a breach notice, a policy), who pays for the API usage during the pilot, and whose API key is used (ours or the client's).
+
 ## Strategy
 4. **Unstructured discovery.** The strongest customer signal ([interviews](../research/2026-11-12-customer-interviews.md)) is that finding PII in images and video is the hardest part, yet OCR and video detection are Phase 2. Does any pilot make it a launch blocker?
 5. **Target customer.** GCCs entering India, mid-size companies doing DPDP readiness, or large firms likely to be named Significant Data Fiduciaries? (See [Product vision](../product/product-vision.md).)

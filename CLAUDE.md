@@ -2,7 +2,7 @@
 
 Compliance-and-security operating system for companies under India's DPDP Act 2023 / Rules 2025 (and GDPR). It connects to the software a client already runs, keeps a live record of what personal data they hold and why, runs the legal workflows (consent, notices, rights requests, breaches, vendors, audits), and enforces security controls. Every security event becomes compliance evidence.
 
-Status (11 Dec 2026): V1 Weeks 1 to 4 built and tested, plus post-V1 hardening, every V1 wireframe card (8 Dec), the vendor hub, and rights requests that run themselves with opt-in agent erasure (D72). What's left, in plain words: `plan/todo.md`.
+Status (11 Dec 2026): V1 Weeks 1 to 4 built and tested, plus post-V1 hardening, every V1 wireframe card, the vendor hub, self-running rights requests with opt-in agent erasure (D72-D75), access copies, phone matching, security alerts (D76), the policy library (D77), and testing rules with an ML checkpoint (`runbooks/testing-rules.md`). What's left, in plain words: `plan/todo.md`.
 
 ## Knowledge base
 This file is the brief; the Obsidian vault holds the rest. Start at [INDEX.md](INDEX.md) and read only the note the task needs.

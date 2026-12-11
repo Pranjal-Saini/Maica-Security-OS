@@ -16,7 +16,8 @@ For whoever picks this up next, whether a person or an AI session. Read this fir
   - the vendor hub;
   - rights requests that run themselves, with opt-in agent erasure ([D72](plan/decision-log.md));
   - a separate test account, access copies prepared by the agent, and better matching, including by phone ([D73, D74](plan/decision-log.md); [build log](build/2026-12-11-copies-and-matching.md)).
-- **Tests last run 11 Dec (evening):** API 92/92, agent 19/19, browser (Playwright) 8/8. The canary last ran in the morning; the scan payload hasn't changed since.
+  - testing rules, the ML checkpoint, erasing more ways, security alerts, the policy library and the digest timer ([build log](build/2026-12-11-rules-and-checkpoints.md)).
+- **Tests last run 11 Dec (late):** `bash dev/checkpoint.sh` passes (API 98/98, agent 24/24, SDK, lint); browser 8/8. The canary last ran in the morning; the scan payload hasn't changed since.
 - **Card-by-card status:** [Feature coverage](product/feature-coverage.md).
 - **What's left, in plain words:** [To-do list](plan/todo.md). That list is the backlog; this note doesn't repeat it.
 
@@ -24,7 +25,10 @@ For whoever picks this up next, whether a person or an AI session. Read this fir
 1. **Ask Pranjal before pushing.** Nothing since 7 Dec has been pushed (from `d231c08` on).
 2. **Leave these two files alone:** `build/2026-12-06-week1-platform-base.md` and `build/2026-12-06-week2-data-map.md`. Pranjal edited their tables in Obsidian. Never stage or revert them.
 3. **Tests sign in to their own tenant** (`owner@e2e.test`, tenant `…00e2`), not the demo one. Leftover test rows there are harmless; clear them with `purge-tenant-data`.
-4. **Next tasks:** the [to-do list](plan/todo.md), from the top. Item 1, clearing the demo account, needs Pranjal's go-ahead.
+4. **Never clear the demo account** (`…0001`). Pranjal decided this on 11 Dec.
+5. **Before you commit, run `bash dev/checkpoint.sh`.** The rules are in [Testing rules and checkpoints](runbooks/testing-rules.md).
+6. **Next tasks:** the [to-do list](plan/todo.md), from the top.
+7. **Write docs in very plain, simple language.** Pranjal asked for this.
 
 ## Run it (Windows dev machine)
 1. Start **Docker Desktop**, then run `docker compose up -d`. Add `--profile agent-test up -d mysql` for the canary and the agent's MySQL test.
@@ -92,7 +96,8 @@ Legal wording (notices, the drafted rights reply, breach steps) needs a lawyer b
 - **Rights flow:** `api/app/rights.py` (cases, tasks, drafted reply), `api/app/find.py` (find and erase jobs, task settling, `mark_ready`, `/cases/{id}/erase`), `agent/sos_agent/find.py` (search and `erase_sql`).
 - **Agent:** `agent/sos_agent/__main__.py` (scan, jobs, signing) and `api/app/agents.py` (findings contract, `_verify`).
 - **Readiness and evidence pack:** `api/app/dashboard.py`. Vendors: `api/app/vendors.py`. Reminders: `api/app/reminders.py`.
-- **Migrations** are in `api/migrations/`; the latest is `019_phone_matching.sql`. Add a new numbered file and never edit an applied one.
+- **Migrations** are in `api/migrations/`; the latest is `022_policies.sql`.
+- **New modules:** `api/app/alerts.py` (security alerts), `api/app/policies.py` (policy library). Add a new numbered file and never edit an applied one.
 - **Build logs:** [8 Dec, wireframe gaps](build/2026-12-08-wireframe-gaps.md), [8 Dec, later phases](build/2026-12-08-later-phases.md), [11 Dec, automatic rights](build/2026-12-11-automatic-rights.md), [11 Dec, copies and matching](build/2026-12-11-copies-and-matching.md).
 
 Related: [CLAUDE.md](CLAUDE.md), [To-do list](plan/todo.md), [Dev setup](build/dev-setup.md), [Decision log](plan/decision-log.md)
