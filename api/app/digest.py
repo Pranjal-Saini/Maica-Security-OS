@@ -1,13 +1,16 @@
 """Weekly leadership digest (wireframe: Compliance overview). Run once a week from a scheduler:
 
-  python -m app.digest      # cron or EventBridge Scheduler, e.g. Mondays 09:00 IST
+  python -m app.digest                  # once: cron or EventBridge Scheduler, e.g. Mondays 09:00 IST
+  python -m app.digest --every 3600     # or keep running: checks hourly, sends after Monday 09:00 IST
 
 Runs as sos_app, one tenant at a time under RLS, so the numbers are exactly the dashboard's. Goes to
 the DPO email in Settings (and the chat channels) when the digest is switched on; at most once per
 tenant per ISO week, however often it runs. Carries no personal data: counts, duty names, deadlines.
 """
+import argparse
+import time
 import uuid
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 
 import psycopg
 from psycopg.rows import dict_row
@@ -16,6 +19,15 @@ from . import outbox
 from .dashboard import build_overview
 from .db import APP_DSN
 from .reminders import WEB_URL
+
+
+IST = timezone(timedelta(hours=5, minutes=30))
+
+
+def due(now: datetime) -> bool:
+    """Any time in the week except Monday before 09:00 IST, so a run that was down Monday catches up."""
+    ist = now.astimezone(IST)
+    return not (ist.weekday() == 0 and ist.hour < 9)
 
 
 def week_of(day: date) -> str:
@@ -63,4 +75,13 @@ def send_digests(dsn: str = APP_DSN, today: date | None = None) -> int:
 
 
 if __name__ == "__main__":
-    print(f"digests queued: {send_digests()}")
+    p = argparse.ArgumentParser()
+    p.add_argument("--every", type=int, help="keep running, checking every N seconds")
+    a = p.parse_args()
+    while True:
+        now = datetime.now(timezone.utc)
+        if not a.every or due(now):
+            print(f"{now:%Y-%m-%d %H:%M} digests queued: {send_digests(today=now.astimezone(IST).date())}", flush=True)
+        if not a.every:
+            break
+        time.sleep(a.every)

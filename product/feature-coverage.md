@@ -15,7 +15,7 @@ Every bullet on the wireframe's feature map ([Wireframe screens explained](wiref
 | DPDP + GDPR readiness score | Built | Overview screen; assessment plus live evidence per duty ([Breach, dashboard and evidence pack](../architecture/breach-and-dashboard.md)) |
 | Open risks and deadlines | Built | Overview: top risks, rights and breach deadlines |
 | Module health at a glance | Built | Overview: one row per duty with status and owner |
-| Weekly digest for leadership | Built | `python -m app.digest`, weekly: readiness score, biggest gaps, rights and breach counts, deadlines; to the DPO and chat ([D66](../plan/decision-log.md)) |
+| Weekly digest for leadership | Built | `python -m app.digest --every 3600` keeps itself running and sends once a week, after Monday 09:00 IST: readiness score, biggest gaps, rights and breach counts, deadlines; to the DPO and chat ([D66](../plan/decision-log.md)) |
 
 ## Data discovery & map (V1)
 | Feature | Status | Where |

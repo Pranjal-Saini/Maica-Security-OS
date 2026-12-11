@@ -132,6 +132,7 @@ All passwords above are dev-only. Production secrets come from AWS Secrets Manag
 Slack and Teams URLs are set in Settings; the outbox worker delivers them like email. In dev, start the API with `SOS_WEBHOOK_ALLOW_PRIVATE=1` to test against a local receiver. The weekly digest is a separate command for a scheduler (cron, or EventBridge Scheduler in production), Mondays 09:00 IST for example:
 ```sh
 cd api && uv run python -m app.digest      # needs SOS_MASTER_KEY; sends at most once per tenant per ISO week
+cd api && uv run python -m app.digest --every 3600   # or leave it running: sends after Monday 09:00 IST, catches up if it was down
 ```
 It goes to the DPO email in Settings when the digest is switched on.
 

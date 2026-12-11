@@ -93,3 +93,14 @@ def test_worker_reminders_post_only_to_their_own_tenants_channel(client, tenant,
     _, calls = drain()
     assert any("Under 24 hours" in t for t in chat_texts(calls, SLACK))
     assert chat_texts(calls, other_slack) == []
+
+
+def test_digest_timer_waits_for_monday_morning_ist():
+    from datetime import datetime, timezone
+
+    from app.digest import due
+    utc = lambda *a: datetime(*a, tzinfo=timezone.utc)  # noqa: E731   14 Dec 2026 is a Monday
+    assert not due(utc(2026, 12, 14, 3, 0))      # Monday 08:30 IST
+    assert due(utc(2026, 12, 14, 3, 30))         # Monday 09:00 IST
+    assert due(utc(2026, 12, 16, 12, 0))         # Wednesday: catches up if it was down on Monday
+    assert due(utc(2026, 12, 13, 18, 0))         # Sunday 23:30 IST: still last week, which was due
