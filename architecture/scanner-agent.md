@@ -75,6 +75,22 @@ At each scan the agent tells us whether erasure is switched on (`erase_enabled`,
 
 **Files and S3** can be erased too. The agent removes the person's lines and writes the rest back, keeping no copy. Switch it on with `actions = ["erase"]` and a folder the agent can write (files), or `write_profile = "<AWS profile>"` with a separate profile allowed to write (S3). If the S3 bucket keeps old versions, the client must delete those too.
 
+## Correcting a person's details (opt-in)
+For a correction request, the person types their right name, email or mobile number on the request form, and a DPO approves ([D78](../plan/decision-log.md)). The agent then changes the detail, but only on a database where the client turned it on:
+```toml
+actions = ["correct"]            # or ["erase", "correct"]
+write_dsn = "${CRM_WRITE_DSN}"   # the same separate login used for erasure
+# and export_dir at the top level: the receipt goes there
+```
+How it runs:
+1. The search finds the person, for example in `crm.customers`.
+2. The case shows the plan: which column changes in which table. The column is the one where the scan found that kind of data (for a name, the column with person names). If a table has two (first and last name), that system is left for a person.
+3. A DPO clicks *Approve correction*. The agent gets a `correct` job with the new values and the column per table.
+4. For each table, in one transaction, it counts again (same number, at most 100), reads the old values, changes them, and saves a receipt `correction-<job id>.json` in `export_dir` with the old and new values and each row's key. The receipt is saved before the change is committed. If it can't be saved, nothing changes.
+5. Only the counts and the receipt's fingerprint come back. The task closes itself when the counts match.
+
+At each scan the agent tells us whether correction is switched on (`correct_enabled`, yes or no). Files and S3 can't be corrected yet.
+
 ## Copies for access requests
 For an access request, a DPO or Owner clicks *Prepare copy* ([D73](../plan/decision-log.md)). The agent gets an `export` job for the places where the search found the person. It reads the whole matching rows (database) or lines (files, S3) with the read-only login and writes them to one file in a folder on the client's own server:
 ```toml
@@ -86,6 +102,6 @@ The file is `access-<job id>.json`, readable only by the agent's user. Only the 
 See [Dev setup](../build/dev-setup.md#scanner-agent). In production it ships as a Docker image (`agent/Dockerfile`): non-root (uid 10001), read-only filesystem, a state volume for the key, credentials passed as `${ENV}` references in the config, and a scan every 24 hours by default. The Integrations screen prints the `docker run` command and a starter `agent.toml` next to each new registration token; the image was checked running read-only as uid 10001 against a mounted folder.
 
 ## Not yet
-PDFs and Office files (Apache Tika), images, audio and video (Phase 2), MongoDB and SharePoint connectors, pulling scan jobs from the control plane (find, erase and export jobs exist; matching by phone or other ids does not), random sampling, Cosign-signed images, and key storage in an OS keyring or Vault.
+PDFs and Office files (Apache Tika), images, audio and video (Phase 2), MongoDB and SharePoint connectors, pulling scan jobs from the control plane (find, erase, export and correct jobs exist), random sampling, Cosign-signed images, and key storage in an OS keyring or Vault.
 
 Related: [Compliance graph schema](compliance-graph-schema.md), [PII detection at scale](../research/pii-detection-at-scale.md), [Open-source repos to study](../research/open-source-repos.md), [Build log: Week 2 data map](../build/2026-12-06-week2-data-map.md)

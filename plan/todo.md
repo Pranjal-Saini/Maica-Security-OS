@@ -40,13 +40,16 @@ What's done, what's next, and what's waiting on someone else. Updated 11 Dec 202
   - security alerts become breach candidates ([D76](decision-log.md));
   - a policy library with staff acknowledgement ([D77](decision-log.md));
   - the weekly summary email on its own timer.
+- [x] **New screens checked, corrections and AI help** (11 Dec, [build log](../build/2026-12-11-corrections-and-ai-help.md)):
+  - the alerts queue and the Policies page tested in a real browser, with browser tests;
+  - the person types the right name, email or mobile number on the form, a DPO approves, and the agent fixes it with a receipt of the old values on the client's server ([D78](decision-log.md));
+  - optional AI drafts of the reply to a rights request, using each company's own Claude key ([D79](decision-log.md)).
 
 ## Next up (we can do these ourselves)
-1. **Check the new screens in a browser.** Restart the API so it has the new endpoints, click through the alerts queue and the Policies page, and add browser tests for both.
-2. **Better name detection** (the detector's weak spot): try spaCy's larger English model or one trained on Indian names, and compare on the scoreboard ([testing rules](../runbooks/testing-rules.md)).
-3. **Policy reminders:** remind staff who haven't confirmed a policy, and add the confirmation numbers to the evidence pack.
-4. **Correction requests by the agent:** design ready, waiting for a decision ([open question 21](open-questions.md)).
-5. **Optional AI writing help:** waiting for decisions on scope, cost and keys ([open question 22](open-questions.md)).
+1. **Better name detection** (the detector's weak spot): try spaCy's larger English model or one trained on Indian names, and compare on the scoreboard ([testing rules](../runbooks/testing-rules.md)).
+2. **Policy reminders:** remind staff who haven't confirmed a policy, and add the confirmation numbers to the evidence pack.
+3. **A browser test for a whole rights request** (form, code, case page). Today the API tests cover it, but no browser test opens the request form.
+4. **More AI drafts, if pilots want them:** a breach notice and a policy, built the same way as the reply draft ([D79](decision-log.md)).
 
 ## Waiting on someone else
 | Item | Waiting on | Where it's tracked |

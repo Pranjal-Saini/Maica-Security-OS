@@ -98,7 +98,10 @@ country = "IN"
 # actions = ["erase"]
 # write_dsn = "\${CRM_WRITE_DSN}"   # a separate login allowed to delete (and to blank fields
 #                                   # where other records depend on a row). Files: a read-write
-#                                   # folder. S3: write_profile = "<AWS profile that can write>"`}</pre>
+#                                   # folder. S3: write_profile = "<AWS profile that can write>"
+# Optional: let the agent fix a person's name, email or mobile after your DPO approves
+# a correction request (databases; needs write_dsn and export_dir for the receipt)
+# actions = ["erase", "correct"]`}</pre>
             <pre className="overflow-x-auto rounded bg-white p-2 text-xs">{`docker run -d --name sos-agent --restart unless-stopped --read-only \\
   -e SOS_TOKEN=${token.token} -e CRM_DSN='postgresql+psycopg://reader:...@db-host/crm' \\
   -v "$PWD/agent.toml:/config/agent.toml:ro" -v sos-agent-state:/state \\

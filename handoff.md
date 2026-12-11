@@ -17,7 +17,8 @@ For whoever picks this up next, whether a person or an AI session. Read this fir
   - rights requests that run themselves, with opt-in agent erasure ([D72](plan/decision-log.md));
   - a separate test account, access copies prepared by the agent, and better matching, including by phone ([D73, D74](plan/decision-log.md); [build log](build/2026-12-11-copies-and-matching.md)).
   - testing rules, the ML checkpoint, erasing more ways, security alerts, the policy library and the digest timer ([build log](build/2026-12-11-rules-and-checkpoints.md)).
-- **Tests last run 11 Dec (late):** `bash dev/checkpoint.sh` passes (API 98/98, agent 24/24, SDK, lint); browser 8/8. The canary last ran in the morning; the scan payload hasn't changed since.
+  - corrections by the agent after a DPO approves, and optional AI reply drafts with each company's own Claude key ([D78, D79](plan/decision-log.md); [build log](build/2026-12-11-corrections-and-ai-help.md)).
+- **Tests last run 11 Dec (night):** `bash dev/checkpoint.sh` passes (API 105/105, agent 26/26, SDK, lint); browser 11/11; the canary passed after the scan payload gained `correct_enabled`.
 - **Card-by-card status:** [Feature coverage](product/feature-coverage.md).
 - **What's left, in plain words:** [To-do list](plan/todo.md). That list is the backlog; this note doesn't repeat it.
 
@@ -96,7 +97,7 @@ Legal wording (notices, the drafted rights reply, breach steps) needs a lawyer b
 - **Rights flow:** `api/app/rights.py` (cases, tasks, drafted reply), `api/app/find.py` (find and erase jobs, task settling, `mark_ready`, `/cases/{id}/erase`), `agent/sos_agent/find.py` (search and `erase_sql`).
 - **Agent:** `agent/sos_agent/__main__.py` (scan, jobs, signing) and `api/app/agents.py` (findings contract, `_verify`).
 - **Readiness and evidence pack:** `api/app/dashboard.py`. Vendors: `api/app/vendors.py`. Reminders: `api/app/reminders.py`.
-- **Migrations** are in `api/migrations/`; the latest is `022_policies.sql`.
+- **Migrations** are in `api/migrations/`; the latest is `024_ai_help.sql`.
 - **New modules:** `api/app/alerts.py` (security alerts), `api/app/policies.py` (policy library). Add a new numbered file and never edit an applied one.
 - **Build logs:** [8 Dec, wireframe gaps](build/2026-12-08-wireframe-gaps.md), [8 Dec, later phases](build/2026-12-08-later-phases.md), [11 Dec, automatic rights](build/2026-12-11-automatic-rights.md), [11 Dec, copies and matching](build/2026-12-11-copies-and-matching.md).
 
