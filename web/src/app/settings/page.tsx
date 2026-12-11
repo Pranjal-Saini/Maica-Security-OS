@@ -127,7 +127,7 @@ function ApiKeys() {
             <div><Label htmlFor="keyname">Key name</Label><Input id="keyname" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} /></div>
             <div><Label htmlFor="keyrole">Role</Label>
               <select id="keyrole" className="rounded-md border bg-background px-2 py-1.5" value={f.role} onChange={(e) => setF({ ...f, role: e.target.value })}>
-                {["auditor", "analyst", "system_owner", "dpo"].map((r) => <option key={r} value={r}>{r.replace("_", " ")}</option>)}</select></div>
+                {["auditor", "analyst", "system_owner", "dpo", "alert_sender"].map((r) => <option key={r} value={r}>{r === "alert_sender" ? "security tool (sends alerts only)" : r.replace("_", " ")}</option>)}</select></div>
             <Button disabled={!f.name} onClick={() => s.api<{ key: string; name: string }>("/api-keys", { method: "POST", body: JSON.stringify(f) })
               .then((k) => { setMade(k); setF({ name: "", role: "auditor" }); reload(); }, fail)}>Create key</Button>
           </div>)}

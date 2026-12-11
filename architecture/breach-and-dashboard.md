@@ -32,6 +32,15 @@ Ticking a step records who and when in `checklist` (jsonb). Unticking clears the
 ### Templates
 `GET /breaches/{id}/templates` returns a notice to affected people and a Board report draft. Both are filled from the breach, the affected categories and the systems. Each carries a "needs legal review" note; the wording is not legal advice.
 
+## Security alerts as breach candidates (`api/app/alerts.py`)
+The client's security tools can send alerts straight to us, so a possible breach isn't stuck in someone's inbox ([D76](../plan/decision-log.md)).
+- **Sending.** An Owner makes an API key with the role "security tool (sends alerts only)" in Settings. The tool posts `POST /alerts` with `Authorization: Bearer sos_…` and a JSON body: `source`, `title`, `severity` (low, medium or high), optional `details`, `external_id` (the tool's own id, so repeats are ignored) and `occurred_at`. That key can't read or change anything else.
+- **Telling people.** Each new alert emails the breach duty owner (or the DPO) and posts to Slack or Teams. The message never includes the alert's details. After 20 alerts in an hour the messages stop, so a misbehaving tool can't flood anyone; the alerts are still kept.
+- **Deciding.** On the Breaches page, a DPO or Owner clicks *It's a breach* or *Not a breach*.
+  - *It's a breach* opens a breach record whose 72-hour clock started when the alert **arrived**, not when someone clicked. A slow review can't hide time.
+  - *Not a breach* needs a written reason. It's kept, and shows the alert was looked at.
+- **Privacy.** Details may name users or machines, so they're stored encrypted. Only Owners and DPOs see them; others see "(hidden)".
+
 ## Readiness dashboard (`api/app/dashboard.py`, `web/`)
 One row per duty from the [duty map](dpdp-gdpr-duty-map.md), in the order of `readiness.QUESTIONS`. Each row shows status (yes, partial, no, n/a), why, source and owner.
 

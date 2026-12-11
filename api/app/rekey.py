@@ -21,6 +21,7 @@ FIELDS = {
     "consents": (["principal_enc"], {"principal_hash": "principal_enc"}),
     "cases": (["requester_enc", "details_enc", "response_enc", "phone_enc"], {"requester_hash": "requester_enc"}),
     "find_jobs": (["identifier_enc", "phone_enc"], {}),
+    "security_alerts": (["details_enc"], {}),
     "sites": (["secret_enc", "previous_secret_enc"], {}),
     "webhooks": (["secret_enc"], {}),
     "outbox": (["payload_enc"], {}),

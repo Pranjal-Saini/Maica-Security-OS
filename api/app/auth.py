@@ -12,6 +12,8 @@ jwks = jwt.PyJWKClient(f"{ISSUER}/protocol/openid-connect/certs")
 # Keycloak realm roles. Provisional set from the V1 build plan (see plan/open-questions.md).
 OWNER, DPO, ANALYST, SYSTEM_OWNER, AUDITOR = "owner", "dpo", "analyst", "system_owner", "auditor"
 ROLES = {OWNER, DPO, ANALYST, SYSTEM_OWNER, AUDITOR}
+# API keys only, and deliberately not in ROLES: endpoints open to "any role" must not open to it.
+ALERT_SENDER = "alert_sender"
 
 
 @dataclass(frozen=True)
@@ -35,7 +37,7 @@ def current_user(request: Request) -> User:
             row = c.execute("select * from api_key_auth(%s)", (hashlib.sha256(token.encode()).digest(),)).fetchone()
         if not row:
             raise HTTPException(401, "invalid token")
-        return User(f"api-key:{row['id']}", str(row["tenant_id"]), frozenset({row["role"]}) & ROLES, ip)
+        return User(f"api-key:{row['id']}", str(row["tenant_id"]), frozenset({row["role"]}) & (ROLES | {ALERT_SENDER}), ip)
     try:
         key = jwks.get_signing_key_from_jwt(token).key
         claims = jwt.decode(token, key, algorithms=["RS256"], audience=AUDIENCE, issuer=ISSUER,

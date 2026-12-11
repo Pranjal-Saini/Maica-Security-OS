@@ -12,6 +12,9 @@ Use this when personal data may have been exposed: at a client (they run it in S
 > [!IMPORTANT]
 > Start the clock first and fill in details later. The 72-hour Board deadline runs from when you **became aware**, not from when you finished investigating.
 
+## If it started as a security alert
+Alerts from your security tools appear at the top of the Breaches page. Decide on each one quickly. If you click *It's a breach*, the 72-hour clock counts from when the alert arrived, so time spent waiting already counts. If it isn't a breach, write down why. That note is your proof the alert was checked.
+
 ## First hour
 1. **Record it.** Dashboard → Breaches → Report a breach. Give a short title and tick the affected systems; tick "This is a drill" only for drills. If you learned of it earlier, set `aware_at` through the API to that time.
 2. **Contain.** Revoke access, rotate exposed credentials, isolate the system. If an agent is involved, follow [Agent compromise and key rotation](agent-compromise-and-key-rotation.md). Tick *Contain* when done.

@@ -77,7 +77,7 @@ def put_settings(body: SettingsIn, user: User = Depends(require(OWNER))):
 class KeyIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
     name: Annotated[str, Field(min_length=1, max_length=100)]
-    role: Literal["dpo", "analyst", "system_owner", "auditor"]
+    role: Literal["dpo", "analyst", "system_owner", "auditor", "alert_sender"]   # alert_sender: security tools
 
 
 def key_hash(key: str) -> bytes:

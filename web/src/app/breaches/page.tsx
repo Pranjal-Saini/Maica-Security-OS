@@ -15,6 +15,38 @@ import { canAny, useSession } from "@/lib/session";
 type Breach = { id: string; title: string; severity: string; status: string; is_drill: boolean; aware_at: string;
   board_due_at: string; hours_left: number | null; overdue: boolean };
 type System = { id: string; name: string };
+type Alert = { id: string; source: string; title: string; severity: string; details: string; received_at: string; status: string };
+
+/** Alerts sent by the client's security tools, waiting for someone to decide: breach or not. */
+function AlertQueue() {
+  const s = useSession();
+  const router = useRouter();
+  const [alerts, error, reload] = useApiData<Alert[]>("/alerts?status=new");
+  const decider = canAny(s, "owner", "dpo");
+  if (!alerts) return error ? <Loading error={error} /> : null;
+  if (alerts.length === 0) return null;
+  const fail = (e: Error) => alert(e.message);
+  return (
+    <Card data-testid="alert-queue">
+      <CardHeader><CardTitle>Security alerts to review ({alerts.length})</CardTitle>
+        <p className="text-sm text-muted-foreground">Sent by your security tools. If one is a breach, its 72-hour clock started when the alert arrived, so decide quickly.</p></CardHeader>
+      <CardContent className="space-y-3 text-sm">
+        {alerts.map((a) => (
+          <div key={a.id} className="space-y-1 border-b pb-2">
+            <div><strong>{a.title}</strong> <Status value={a.severity} /> <span className="text-muted-foreground">from {a.source}, {fmt(a.received_at)}</span></div>
+            {a.details && <div className="whitespace-pre-wrap text-muted-foreground">{a.details}</div>}
+            {decider && <div className="flex gap-2">
+              <Button size="sm" variant="destructive" onClick={() => s.api<{ id: string }>(`/alerts/${a.id}/breach`, { method: "POST", body: "{}" })
+                .then((b) => router.push(`/breaches/view?id=${b.id}`), fail)}>It&apos;s a breach</Button>
+              <Button size="sm" variant="outline" onClick={() => {
+                const reason = prompt("Why is this not a breach? This is kept as a record.");
+                if (reason) s.api(`/alerts/${a.id}/dismiss`, { method: "POST", body: JSON.stringify({ reason }) }).then(reload, fail);
+              }}>Not a breach</Button></div>}
+          </div>))}
+      </CardContent>
+    </Card>
+  );
+}
 
 export default function Breaches() {
   const s = useSession();
@@ -34,6 +66,7 @@ export default function Breaches() {
   return (
     <div className="space-y-6">
       <h1 className="text-2xl font-semibold">Breaches and incidents</h1>
+      {canAny(s, "owner", "dpo", "analyst", "system_owner", "auditor") && <AlertQueue />}
       {canAny(s, "owner", "dpo", "analyst", "system_owner") && (
         <Card>
           <CardHeader><CardTitle>Report a breach</CardTitle>
