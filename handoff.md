@@ -14,19 +14,17 @@ For whoever picks this up next, whether a person or an AI session. Read this fir
   - V1 (weeks 1 to 4) and the hardening after it;
   - every V1 card from the wireframe;
   - the vendor hub;
-  - rights requests that run themselves, with opt-in agent erasure ([D72](plan/decision-log.md)).
-- **Tests last run 11 Dec:** API 85/85, agent 15/15, browser (Playwright) 8/8, and the no-raw-data check (canary) passed. Vault lint is clean.
+  - rights requests that run themselves, with opt-in agent erasure ([D72](plan/decision-log.md));
+  - a separate test account, access copies prepared by the agent, and better matching, including by phone ([D73, D74](plan/decision-log.md); [build log](build/2026-12-11-copies-and-matching.md)).
+- **Tests last run 11 Dec (evening):** API 92/92, agent 19/19, browser (Playwright) 8/8. The canary last ran in the morning; the scan payload hasn't changed since.
 - **Card-by-card status:** [Feature coverage](product/feature-coverage.md).
 - **What's left, in plain words:** [To-do list](plan/todo.md). That list is the backlog; this note doesn't repeat it.
 
 ## Do first
-1. **Ask Pranjal before pushing.** 9 commits on `main` are local only, from `d231c08` to `5359132`.
+1. **Ask Pranjal before pushing.** Nothing since 7 Dec has been pushed (from `d231c08` on).
 2. **Leave these two files alone:** `build/2026-12-06-week1-platform-base.md` and `build/2026-12-06-week2-data-map.md`. Pranjal edited their tables in Obsidian. Never stage or revert them.
-3. **Next task (agreed):** clean up the demo account (to-do item 1). Browser tests and canary runs write fake "Salary…", "Ledger…", "Mailer…", "Payroll SaaS…", "Find e2e CRM…" and "Canary CRM…" rows into the demo tenant. Every real rights request there then gets dozens of fake tasks and never reaches "ready". Plan:
-   - add an `e2e` tenant and user to the dev Keycloak realm;
-   - point `web/e2e/helpers.ts` at it;
-   - add `python -m app.cli purge-tenant-data <tenant>`;
-   - run it once on the demo tenant, after asking.
+3. **Tests sign in to their own tenant** (`owner@e2e.test`, tenant `…00e2`), not the demo one. Leftover test rows there are harmless; clear them with `purge-tenant-data`.
+4. **Next tasks:** the [to-do list](plan/todo.md), from the top. Item 1, clearing the demo account, needs Pranjal's go-ahead.
 
 ## Run it (Windows dev machine)
 1. Start **Docker Desktop**, then run `docker compose up -d`. Add `--profile agent-test up -d mysql` for the canary and the agent's MySQL test.
@@ -77,6 +75,8 @@ Required whenever code changes:
   - the re-count is unchanged and no more than 100 per place.
 
   This is the one exception to "the agent is read-only".
+- [D73](plan/decision-log.md): access copies are written by the agent to `export_dir` on the client's server; we keep only counts, the SHA-256 and the size.
+- [D74](plan/decision-log.md): a phone number is added to a case only by an Owner or DPO, because the email code doesn't prove it.
 
 ## Open decisions (ask, don't resolve)
 All of these are in [Open questions](plan/open-questions.md):
@@ -92,7 +92,7 @@ Legal wording (notices, the drafted rights reply, breach steps) needs a lawyer b
 - **Rights flow:** `api/app/rights.py` (cases, tasks, drafted reply), `api/app/find.py` (find and erase jobs, task settling, `mark_ready`, `/cases/{id}/erase`), `agent/sos_agent/find.py` (search and `erase_sql`).
 - **Agent:** `agent/sos_agent/__main__.py` (scan, jobs, signing) and `api/app/agents.py` (findings contract, `_verify`).
 - **Readiness and evidence pack:** `api/app/dashboard.py`. Vendors: `api/app/vendors.py`. Reminders: `api/app/reminders.py`.
-- **Migrations** are in `api/migrations/`; the latest is `016_agent_erasure.sql`. Add a new numbered file and never edit an applied one.
-- **Build logs:** [8 Dec, wireframe gaps](build/2026-12-08-wireframe-gaps.md), [8 Dec, later phases](build/2026-12-08-later-phases.md), [11 Dec, automatic rights](build/2026-12-11-automatic-rights.md).
+- **Migrations** are in `api/migrations/`; the latest is `019_phone_matching.sql`. Add a new numbered file and never edit an applied one.
+- **Build logs:** [8 Dec, wireframe gaps](build/2026-12-08-wireframe-gaps.md), [8 Dec, later phases](build/2026-12-08-later-phases.md), [11 Dec, automatic rights](build/2026-12-11-automatic-rights.md), [11 Dec, copies and matching](build/2026-12-11-copies-and-matching.md).
 
 Related: [CLAUDE.md](CLAUDE.md), [To-do list](plan/todo.md), [Dev setup](build/dev-setup.md), [Decision log](plan/decision-log.md)

@@ -44,6 +44,7 @@ Picking up the work? Start with the [Handoff](handoff.md): current state, how to
 - [Build log: wireframe feature gaps, 8 Dec 2026](build/2026-12-08-wireframe-gaps.md): closing the gaps between the wireframe's feature cards and V1.
 - [Build log: later-phase cards, 8 Dec 2026](build/2026-12-08-later-phases.md): the Phase 2 and 3 cards, starting with the vendor hub.
 - [Build log: rights requests that run themselves, 11 Dec 2026](build/2026-12-11-automatic-rights.md): tasks close from the agent's search; the agent erases records after a DPO approves, where switched on.
+- [Build log: test account, access copies and better matching, 11 Dec 2026](build/2026-12-11-copies-and-matching.md): tests get their own account; the agent prepares access copies on the client's server; whole-email, kinds-of-data and phone matching.
 - [Dev setup](build/dev-setup.md): run the stack, the agent, tests and tokens locally.
 
 ## Runbooks

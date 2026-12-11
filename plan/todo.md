@@ -7,7 +7,7 @@ aliases: [Todo, Backlog]
 
 # To-do list
 
-What's done, what's next, and what's waiting on someone else. Updated 11 Dec 2026. Written in plain words so anyone on the team can follow it. Each item says *what* it is and *why* it matters.
+What's done, what's next, and what's waiting on someone else. Updated 11 Dec 2026 (evening). Written in plain words so anyone on the team can follow it. Each item says *what* it is and *why* it matters.
 
 ## Done
 - [x] **V1, weeks 1 to 4:** the platform, the scanner agent and data map, notices, consent and rights requests, breaches, the dashboard and the evidence pack.
@@ -30,25 +30,21 @@ What's done, what's next, and what's waiting on someone else. Updated 11 Dec 202
   - systems where the person isn't found are ticked off automatically;
   - the agent deletes records for an erasure request after a DPO approves, where the client has switched this on;
   - the DPO gets a drafted reply to check and send.
+- [x] **Test account, access copies, better matching** (11 Dec, [build log](../build/2026-12-11-copies-and-matching.md), [D73](decision-log.md), [D74](decision-log.md)):
+  - browser tests and the canary use their own account, and a command clears one account's data;
+  - the agent prepares the copy for an access request on the client's server;
+  - whole-email matching in files, the kinds of data found with the person, and matching by phone (added by a DPO).
 
 ## Next up (we can do these ourselves)
-1. **Clean up the demo account.** Every automated browser test run leaves made-up items behind ("Salary 1796…", "Mailer…", "Ledger…", "Find e2e CRM…", "Canary CRM…"). That makes the screens look broken and fills a real request with dozens of fake tasks. Fix:
-   - give the tests their own account in the dev sign-in setup;
-   - add a command that clears one account's data;
-   - clear the demo account once.
-2. **Copies of a person's data for access requests.** Already decided: the agent writes the copy to a folder on the client's own server, and we only receive the file name, a fingerprint (hash) and counts. Staff send it to the person. Why: today staff collect the copy by hand.
-3. **More accurate matching.**
-   - Match the whole email in files, so that a@x.in no longer counts aa@x.in.
-   - Show which kinds of data were found with the person (for example "PAN and mobile number in crm.customers").
-   - Then let requests be matched by phone number, not only email.
-4. **More ways to erase.**
+1. **Clear the demo account once** with `purge-tenant-data`. It also removes the demo assessment, notices, sites, settings and agents, so it waits for Pranjal's go-ahead.
+2. **More ways to erase.**
    - Anonymise (blank out the personal fields) instead of deleting, for records that other records depend on.
    - Erase in files and S3, not only databases.
-5. **Correction requests.** The agent would need to know which field to change and the new value. It needs a short design first.
-6. **Policy library and staff acknowledgement** (Phase 2 card): store policies, and have staff confirm they've read them, with a record kept as evidence.
-7. **Security alerts as breach candidates** (Phase 2 card): accept alerts from the client's security tools over a signed link and turn them into draft breach records, so the 72-hour clock starts on time.
-8. **Optional AI assistant:** off by default, sends only descriptions (never personal data), helps the DPO draft notices and answers.
-9. **Run the weekly summary email on a timer.** It works, but someone has to start it by hand until there's a scheduler (comes with production servers).
+3. **Correction requests.** The agent would need to know which field to change and the new value. It needs a short design first.
+4. **Policy library and staff acknowledgement** (Phase 2 card): store policies, and have staff confirm they've read them, with a record kept as evidence.
+5. **Security alerts as breach candidates** (Phase 2 card): accept alerts from the client's security tools over a signed link and turn them into draft breach records, so the 72-hour clock starts on time.
+6. **Optional AI assistant:** off by default, sends only descriptions (never personal data), helps the DPO draft notices and answers.
+7. **Run the weekly summary email on a timer.** It works, but someone has to start it by hand until there's a scheduler (comes with production servers).
 
 ## Waiting on someone else
 | Item | Waiting on | Where it's tracked |
