@@ -2,7 +2,7 @@
 
   python -m sos_agent register --config agent.toml --token <one-time token>
   python -m sos_agent scan --config agent.toml [--dry-run] [--every SECONDS]
-  python -m sos_agent jobs --config agent.toml      # answer pending rights-request searches once
+  python -m sos_agent jobs --config agent.toml      # answer pending rights-request searches (and approved erasures) once
 
 With --every the agent also checks for rights-request searches every minute between scans.
 
@@ -25,7 +25,7 @@ from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
 from .connectors import CONNECTORS
 from .detect import detect, redact
-from .find import run_job
+from .find import erase_enabled, run_job
 
 MIN_RATIO = 0.05  # report a category when at least 5% of sampled values contain it
 MAX_FINDINGS = 5000  # the ingest contract's limit per system
@@ -61,7 +61,7 @@ def scan_source(src: dict) -> dict:
         for code, n in sorted(counts.items()):
             if n / len(samples) >= MIN_RATIO:
                 findings.append({"location": safe_location, "category": code, "matches": n, "sampled": len(samples)})
-    system = {"name": src["name"], "kind": kind, "connector": src["type"]}
+    system = {"name": src["name"], "kind": kind, "connector": src["type"], "erase_enabled": erase_enabled(src)}
     if src.get("country"):
         system["country"] = src["country"]
     return {"system": system, "findings": findings[:MAX_FINDINGS]}
@@ -122,7 +122,8 @@ def run_jobs(cfg, http=httpx) -> int:
     for job in jobs:
         result = run_job(cfg, job)
         signed_post(cfg, state, f"/agent/v1/jobs/{job['id']}/result", result, http)
-        print(f"job {job['id']}: {len(result['matches'])} locations checked")  # never the email
+        what = "erased in" if job.get("action") == "erase" else "checked"
+        print(f"job {job['id']}: {len(result['matches'])} locations {what}")  # never the email
     return len(jobs)
 
 

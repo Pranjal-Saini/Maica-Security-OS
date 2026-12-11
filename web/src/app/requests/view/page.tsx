@@ -9,17 +9,24 @@ import { canAny, useSession } from "@/lib/session";
 
 type Task = { id: string; system: string; owner_email: string | null; status: string; note: string | null; done_by: string | null; done_at: string | null };
 type Case = { id: string; kind: string; status: string; requester: string; details?: string; response?: string | null;
-  created_at: string; verified_at: string | null; due_at: string | null; closed_at: string | null; overdue: boolean; tasks: Task[];
-  find?: { jobs: { id: string; agent: string; status: string; error: string | null; done_at: string | null }[];
-           matches: { system: string; location: string; matches: number }[] } };
+  created_at: string; verified_at: string | null; due_at: string | null; closed_at: string | null; ready_at: string | null;
+  overdue: boolean; tasks: Task[]; draft?: string;
+  find?: { jobs: { id: string; action: "find" | "erase"; agent: string; status: string; error: string | null; done_at: string | null }[];
+           matches: { system: string; erase_enabled: boolean; action: "find" | "erase"; location: string; matches: number }[] } };
 
 export default function RequestView() {
   const s = useSession();
   const id = useSearchParams().get("id");
   const [c, error, reload] = useApiData<Case>(id ? `/cases/${id}` : null);
-  const [response, setResponse] = useState("");
+  const [response, setResponse] = useState<string | null>(null);
   if (!id) return <p>No request selected.</p>;
   if (!c) return <Loading error={error} />;
+  const reply = response ?? (c.ready_at ? c.draft ?? "" : "");
+  const found = c.find?.matches.filter((m) => m.action === "find" && m.matches > 0) ?? [];
+  const erased = c.find?.matches.filter((m) => m.action === "erase") ?? [];
+  const erasing = c.find?.jobs.some((j) => j.action === "erase" && (j.status === "pending" || j.status === "claimed"));
+  const erasable = c.kind === "erasure" && c.status === "open" && !erasing && found.some((m) => m.erase_enabled)
+    && c.tasks.some((t) => t.status === "open" && found.some((m) => m.erase_enabled && m.system === t.system));
   const staff = canAny(s, "owner", "dpo", "analyst", "system_owner");
   const closer = canAny(s, "owner", "dpo");
   const act = (p: Promise<unknown>) => p.then(reload, (e) => alert(e.message));
@@ -48,13 +55,23 @@ export default function RequestView() {
             {c.find.jobs.length === 0 && <p>No agent has seen email addresses yet, so there is nothing to search automatically. Check the systems below by hand.</p>}
             {c.find.jobs.map((j) => (
               <div key={j.id} className="flex flex-wrap gap-2"><span className="font-medium">{j.agent}</span>
-                <Status value={j.status === "pending" || j.status === "claimed" ? "searching" : j.status} />
+                <span className="text-muted-foreground">{j.action === "erase" ? "erasure" : "search"}</span>
+                <Status value={j.status === "pending" || j.status === "claimed" ? (j.action === "erase" ? "erasing" : "searching") : j.status} />
                 {j.done_at && <span className="text-muted-foreground">{fmt(j.done_at)}</span>}
                 {j.error && <span className="text-red-800">{j.error}</span>}</div>))}
-            {c.find.matches.filter((m) => m.matches > 0).map((m, i) => (
-              <div key={i} data-testid="match"><strong>{m.matches}</strong> record{m.matches === 1 ? "" : "s"} in {m.system} at <code className="text-xs">{m.location}</code></div>))}
-            {c.find.jobs.some((j) => j.status === "done") && !c.find.matches.some((m) => m.matches > 0) &&
+            {found.map((m, i) => (
+              <div key={i} data-testid="match"><strong>{m.matches}</strong> record{m.matches === 1 ? "" : "s"} in {m.system} at <code className="text-xs">{m.location}</code>
+                {c.kind === "erasure" && <span className="text-muted-foreground"> · {m.erase_enabled ? "the agent can erase these" : "erase by hand (agent erasure is off for this system)"}</span>}</div>))}
+            {erased.map((m, i) => (
+              <div key={`e${i}`} data-testid="erased" className="text-green-800">Erased <strong>{m.matches}</strong> record{m.matches === 1 ? "" : "s"} in {m.system} at <code className="text-xs">{m.location}</code></div>))}
+            {c.find.jobs.some((j) => j.status === "done") && found.length === 0 &&
               <p>No records found in the searched locations.</p>}
+            {closer && erasable && (
+              <div className="space-y-1 border-t pt-2">
+                <p>Erasure can&apos;t be undone. Check first that no law requires you to keep these records (for example KYC or tax records). The agent counts again before deleting and stops if anything has changed.</p>
+                <Button variant="destructive" onClick={() => confirm("Approve erasure? The agent will delete these records in your systems.")
+                  && act(s.api(`/cases/${c.id}/erase`, { method: "POST" }))}>Approve erasure</Button>
+              </div>)}
           </CardContent>
         </Card>)}
 
@@ -83,12 +100,13 @@ export default function RequestView() {
 
       {closer && c.status === "open" && (
         <Card>
-          <CardHeader><CardTitle>Respond and close</CardTitle></CardHeader>
+          <CardHeader><CardTitle>Respond and close</CardTitle>
+            {c.ready_at && <p className="text-sm text-green-800" data-testid="ready">Ready for review since {fmt(c.ready_at)}: every system has been dealt with. A reply has been drafted below; check it before sending.</p>}</CardHeader>
           <CardContent className="space-y-2">
-            <Textarea value={response} onChange={(e) => setResponse(e.target.value)} placeholder="Response emailed to the requester" />
+            <Textarea rows={c.ready_at ? 8 : 3} value={reply} onChange={(e) => setResponse(e.target.value)} placeholder="Response emailed to the requester" />
             <div className="flex gap-2">
-              <Button disabled={!response} onClick={() => act(s.api(`/cases/${c.id}/close`, { method: "POST", body: JSON.stringify({ status: "completed", response }) }))}>Complete</Button>
-              <Button variant="outline" disabled={!response} onClick={() => act(s.api(`/cases/${c.id}/close`, { method: "POST", body: JSON.stringify({ status: "rejected", response }) }))}>Reject</Button>
+              <Button disabled={!reply} onClick={() => act(s.api(`/cases/${c.id}/close`, { method: "POST", body: JSON.stringify({ status: "completed", response: reply }) }))}>Complete</Button>
+              <Button variant="outline" disabled={!reply} onClick={() => act(s.api(`/cases/${c.id}/close`, { method: "POST", body: JSON.stringify({ status: "rejected", response: reply }) }))}>Reject</Button>
             </div>
           </CardContent>
         </Card>

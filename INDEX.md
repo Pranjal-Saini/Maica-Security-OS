@@ -41,6 +41,7 @@ Entry point to the vault. Agent rules and the condensed brief are in [CLAUDE.md]
 - [Build log: after V1, 7 Dec 2026](build/2026-12-07-after-v1.md): pilot path in the dashboard and the hardening items from the to-do list.
 - [Build log: wireframe feature gaps, 8 Dec 2026](build/2026-12-08-wireframe-gaps.md): closing the gaps between the wireframe's feature cards and V1.
 - [Build log: later-phase cards, 8 Dec 2026](build/2026-12-08-later-phases.md): the Phase 2 and 3 cards, starting with the vendor hub.
+- [Build log: rights requests that run themselves, 11 Dec 2026](build/2026-12-11-automatic-rights.md): tasks close from the agent's search; the agent erases records after a DPO approves, where switched on.
 - [Dev setup](build/dev-setup.md): run the stack, the agent, tests and tokens locally.
 
 ## Runbooks

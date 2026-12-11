@@ -16,7 +16,7 @@ The agent is the only part of Security OS that touches raw personal data, and it
 
 ## Respond
 1. **Revoke the agent** (Owner only): `POST /agents/{id}/revoke`. Its signed requests are refused from that moment; the revocation is audited. Existing findings stay as evidence.
-2. **Rotate the source credentials** the agent used (database users, S3 keys) at the client. They are read-only, but they can still read personal data.
+2. **Rotate the source credentials** the agent used (database users, S3 keys) at the client. They are read-only (except a write login given for agent erasure, which must be rotated too), but they can still read personal data.
 3. **Open a breach** if the host or credentials could have exposed personal data ([Breach response](breach-response.md)). Decide whether it is reportable during the assessment step.
 4. **Re-register:** the Owner or DPO creates a new one-time token (`POST /agents/tokens`, 24 h expiry). On a clean host, run `python -m sos_agent register`; it makes a new key pair, and only the public key is sent.
 5. **Rescan:** each scan replaces that system's findings, so the map corrects itself.

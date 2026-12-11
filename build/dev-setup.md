@@ -67,6 +67,8 @@ type = "s3"
 bucket = "acme-exports"
 region = "ap-south-1"                      # AWS credentials from the host's normal AWS config
 ```
+To let the agent erase a person's records for approved erasure requests, add to a database source: `actions = ["erase"]` and `write_dsn = "${CRM_WRITE_DSN}"` (a separate login allowed to delete). Without both, the agent never writes.
+
 Find jobs for verified rights requests run on their own when the agent runs with `scan --every`; to run pending ones once: `uv run python -m sos_agent jobs --config agent.toml`.
 
 Agent tests: `cd agent && uv run pytest -q -rs`. They use the compose Postgres and an opt-in MySQL: `docker compose --profile agent-test up -d mysql`.

@@ -13,7 +13,7 @@ The data model as built (source of truth: `api/migrations/`, 001 for Week 1, 002
 | Table | Holds | Key rules |
 | --- | --- | --- |
 | `tenants` | One row per client company | Created only by the operator CLI |
-| `systems` | Every place personal data sits | `kind`: database, saas, file_store, website, app, other. `country` is a 2-letter ISO code (for cross-border flags). `connected = false` means a manual inventory entry. Discovered systems carry `agent_id` + `source` (unique per tenant) and `last_scan_at` |
+| `systems` | Every place personal data sits | `kind`: database, saas, file_store, website, app, other. `country` is a 2-letter ISO code (for cross-border flags). `connected = false` means a manual inventory entry. Discovered systems carry `agent_id` + `source` (unique per tenant) and `last_scan_at`; `erase_enabled` says whether the client switched agent erasure on (migration 016) |
 | `data_categories` | Aadhaar, PAN, UPI ID, phone… | `sensitivity`: low, medium, high. `children` flag for DPDP s.9. Name unique per tenant. `code` links a category to a detector (e.g. `IN_PAN`). `retention_days` is the default retention for the category (migration 009) |
 | `purposes` | Why data is processed | `legal_basis`: consent, legitimate_use (DPDP) or a GDPR basis. Name unique per tenant |
 | `processors` | Vendors that handle data for the client | `contract_signed` for DPDP s.8(2); `services`, `contact_email`, `dpa_expires_on`, security `questionnaire` jsonb and `reviewed_at` (migration 015); risk is computed in `app/vendors.py` |
@@ -27,7 +27,7 @@ The data model as built (source of truth: `api/migrations/`, 001 for Week 1, 002
 | `consents` | Consent ledger: one event per change | Append-only (trigger + grants); encrypted principal + HMAC hash; notice version and language seen; not in the audit chain |
 | `webhooks` | Client endpoints for consent and rights events | Encrypted secret; Owner-only |
 | `outbox` | Pending webhooks and emails | Encrypted payload; retries with backoff; not audited |
-| `cases` | Rights requests and grievances | Encrypted requester and details; email code hash and attempts; `due_at` |
+| `cases` | Rights requests and grievances | Encrypted requester and details; email code hash and attempts; `due_at`; `ready_at` when every task is closed (migration 016) |
 | `case_tasks` | One task per system for a case | open, done, not_found; who and when |
 | `breaches` | Breach register and drills | `aware_at` (never in the future), `is_drill`, checklist jsonb, Board and people timestamps; 72-hour due time computed in queries |
 | `breach_systems` | Systems hit by a breach | Composite FKs; unique per (breach, system) |
@@ -36,7 +36,7 @@ The data model as built (source of truth: `api/migrations/`, 001 for Week 1, 002
 | `org_settings` | One row per tenant: legal name, DPO and grievance officer, regulations in scope, alert channels, digest switch | Slack and Teams URLs encrypted and never returned (migration 010) |
 | `api_keys` | Keys for machine access to the REST API | SHA-256 hash only; one role, never Owner; `revoked_at`; `last_used_at` written at most hourly; checked by the security-definer `api_key_auth()` (migration 010) |
 | `evidence_files` | Evidence locker: contracts, policies, training records, optionally tied to a duty | Encrypted content (base64 then AES-GCM), SHA-256, 10 MiB cap; no updates, Owner deletes; in the evidence pack (migration 012) |
-| `find_jobs` | Auto-find requests from a case to one agent | Encrypted email, set only while pending or claimed (check constraint) and wiped after; asked `locations`; 7-day expiry (migration 014) |
+| `find_jobs` | Jobs from a case to one agent: `action` is `find` (count the person's records) or `erase` (delete them, migration 016) | Encrypted email, set only while pending or claimed (check constraint) and wiped after; asked `locations`; 7-day expiry (migration 014) |
 | `case_matches` | Where a person was found | case × system × location × count, from a find job; no values (migration 014) |
 | `audit_log` | Hash-chained record of every write, plus events like exports | Append-only; written only by the trigger and `log_event()` |
 

@@ -250,6 +250,7 @@ def test_rights_request_end_to_end(client, tenant, allow_private):
     assert [(e["table"], e["op"], e["status"]) for e in pack["timeline"]] == [
         ("cases", "INSERT", "unverified"), ("cases", "UPDATE", "unverified"), ("cases", "UPDATE", "unverified"),
         ("cases", "UPDATE", "open"), ("case_tasks", "INSERT", "open"), ("case_tasks", "UPDATE", "done"),
+        ("cases", "UPDATE", "open"),                        # marked ready for review
         ("cases", "UPDATE", "completed")]
     assert client.get("/audit?limit=1", headers=owner).json()[0]["op"] == "EXPORT"
     assert client.get("/audit/verify", headers=owner).json()["ok"]

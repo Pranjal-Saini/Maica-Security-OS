@@ -137,7 +137,7 @@ def portal(site_key: UUID):
 def _view(user: User, case: dict, tasks=None) -> dict:
     email = crypto.decrypt(user.tenant_id, case["requester_enc"])
     full = bool(user.roles & {OWNER, DPO})  # Analysts and others see masked identity
-    out = {k: case[k] for k in ("id", "kind", "status", "created_at", "verified_at", "due_at", "closed_at")}
+    out = {k: case[k] for k in ("id", "kind", "status", "created_at", "verified_at", "due_at", "closed_at", "ready_at")}
     out["requester"] = email if full else crypto.mask_email(email)
     if full:
         out["details"] = crypto.decrypt(user.tenant_id, case["details_enc"]) if case["details_enc"] else ""
@@ -172,7 +172,24 @@ def get_case(case_id: UUID, user: User = Depends(require(*STAFF, AUDITOR))):
         case = c.execute(CASE_SQL + " where id = %s", (case_id,)).fetchone()  # nosemgrep: python.sqlalchemy.security.sqlalchemy-execute-raw-query.sqlalchemy-execute-raw-query
         if not case:
             raise HTTPException(404, "not found")
-        return {**_view(user, case, _tasks(c, case_id)), "find": find.case_find(c, case_id)}
+        tasks = _tasks(c, case_id)
+        return {**_view(user, case, tasks), "find": find.case_find(c, case_id), "draft": _draft(case["kind"], tasks)}
+
+
+def _draft(kind: str, tasks: list[dict]) -> str:
+    """A starting point for the reply, built from what happened in each system. Wording needs legal review."""
+    lines = [f"We have completed your {kind} request. Here is what we did in each of our systems:", ""]
+    for t in tasks:
+        if t["status"] == "not_found":
+            what = "no records about you were found"
+        elif t["status"] == "done":
+            what = {"erasure": "your records were erased", "correction": "your records were corrected",
+                    "access": "your records are included in the copy we are sending you"}.get(kind, "done")
+        else:
+            what = "still being checked"
+        lines.append(f"- {t['system']}: {what}")
+    lines += ["", "If you have questions or are not satisfied, reply to this email or contact our grievance officer."]
+    return "\n".join(lines)
 
 
 class TaskIn(BaseModel):
@@ -189,6 +206,8 @@ def update_task(case_id: UUID, task_id: UUID, body: TaskIn, user: User = Depends
             " done_at = case when %s = 'open' then null else now() end"
             " from cases k where t.id = %s and t.case_id = %s and k.id = t.case_id and k.status = 'open' returning t.*",
             (body.status, body.note, user.sub, body.status, task_id, case_id)).fetchone()
+        if row:
+            find.mark_ready(c, user.tenant_id, case_id)
     if not row:
         raise HTTPException(404, "no such task on an open case")
     return row

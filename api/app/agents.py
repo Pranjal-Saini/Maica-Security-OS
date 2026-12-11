@@ -74,6 +74,7 @@ class SystemIn(Strict):
     kind: Literal["database", "file_store", "saas"]
     country: Annotated[str, Field(pattern=r"^[A-Z]{2}$")] | None = None
     connector: Literal["postgres", "mysql", "s3", "files"] | None = None   # metadata only; optional for older agents
+    erase_enabled: bool | None = None   # the client switched agent erasure on for this source (D72); yes/no only
 
 
 class ScanIn(Strict):
@@ -162,12 +163,14 @@ def _ingest(agent: User, scan: ScanIn) -> dict:
     with tenant_tx(agent) as c:
         c.execute("update agents set last_seen_at = now() where id = %s", (agent_id,))
         system_id = c.execute(
-            "insert into systems (name, kind, country, connected, agent_id, source, connector, last_scan_at)"
-            " values (%s, %s, %s, true, %s, %s, %s, now())"
+            "insert into systems (name, kind, country, connected, agent_id, source, connector, erase_enabled, last_scan_at)"
+            " values (%s, %s, %s, true, %s, %s, %s, coalesce(%s, false), now())"
             " on conflict (tenant_id, agent_id, source) do update set kind = excluded.kind,"
             " connector = coalesce(excluded.connector, systems.connector),"
+            " erase_enabled = case when %s::boolean is null then systems.erase_enabled else excluded.erase_enabled end,"
             " country = coalesce(excluded.country, systems.country), connected = true, last_scan_at = now()"
-            " returning id", (s.name, s.kind, s.country, agent_id, s.name, s.connector)).fetchone()["id"]
+            " returning id", (s.name, s.kind, s.country, agent_id, s.name, s.connector, s.erase_enabled,
+                              s.erase_enabled)).fetchone()["id"]
 
         cat_ids = {}
         for code in {f.category for f in scan.findings}:

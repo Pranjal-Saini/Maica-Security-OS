@@ -91,7 +91,10 @@ state_dir = "/state"
 name = "CRM database"
 type = "postgres"            # postgres | mysql | s3 | files
 dsn = "\${CRM_DSN}"          # read-only user; the value stays on your server
-country = "IN"`}</pre>
+country = "IN"
+# Optional: let the agent delete a person's records after your DPO approves an erasure request
+# actions = ["erase"]
+# write_dsn = "\${CRM_WRITE_DSN}"   # a separate login allowed to delete`}</pre>
             <pre className="overflow-x-auto rounded bg-white p-2 text-xs">{`docker run -d --name sos-agent --restart unless-stopped --read-only \\
   -e SOS_TOKEN=${token.token} -e CRM_DSN='postgresql+psycopg://reader:...@db-host/crm' \\
   -v "$PWD/agent.toml:/config/agent.toml:ro" -v sos-agent-state:/state \\

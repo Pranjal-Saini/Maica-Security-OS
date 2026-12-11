@@ -2,7 +2,7 @@
 
 Compliance-and-security operating system for companies under India's DPDP Act 2023 / Rules 2025 (and GDPR). It connects to the software a client already runs, keeps a live record of what personal data they hold and why, runs the legal workflows (consent, notices, rights requests, breaches, vendors, audits), and enforces security controls. Every security event becomes compliance evidence.
 
-Status (7 Dec 2026): V1 Weeks 1 to 4 built and tested (platform, agent + data map, notices + consent + rights, breach + dashboard + evidence pack), plus the post-V1 hardening in `plan/todo.md` (all in-house items done). Next: pilot onboarding (`runbooks/pilot-onboarding.md`), external pen test, two SaaS connectors. Provisional decisions approved by Pranjal 7 Dec 2026.
+Status (11 Dec 2026): V1 Weeks 1 to 4 built and tested, plus post-V1 hardening, every V1 wireframe card (8 Dec), the vendor hub, and rights requests that run themselves with opt-in agent erasure (D72). What's left, in plain words: `plan/todo.md`.
 
 ## Knowledge base
 This file is the brief; the Obsidian vault holds the rest. Start at [INDEX.md](INDEX.md) and read only the note the task needs.
@@ -14,7 +14,7 @@ This file is the brief; the Obsidian vault holds the rest. Start at [INDEX.md](I
 - **Raw personal data never leaves the client network.** Only the agent touches it and sends counts, never values (strict findings contract; canary test).
 - **Tenant isolation:** `tenant_id` + Postgres RLS on every table, tenant from the token or agent/site record, never the request body. Cross-tenant tests.
 - **Audit:** append-only hash-chained log on every write (actor, IP, time) plus `log_event()` for exports.
-- **Agent:** outbound-only, one-time registration, Ed25519-signed requests pinned to tenant (D14), non-root, read-only.
+- **Agent:** outbound-only, one-time registration, Ed25519-signed requests pinned to tenant (D14), non-root, read-only. One exception: erasure, only where the client switches it on with a separate write login, after a DPO approves (D72).
 - Personal data we must hold (consent ids, requester identity) is field-encrypted (`app/crypto.py`). Secrets never in code or images.
 - LLM calls (Claude API) opt-in, off by default, metadata-only.
 - Plug in, don't replace. Map every feature to a DPDP/GDPR clause so its output is evidence.
@@ -36,7 +36,7 @@ Pilot onboarding, external pen test, production infra (Terraform, KMS, RDS backu
 
 **Launch gate:** a pilot completes the assessment, connects 3+ systems, publishes a notice and banner, runs one rights request and one breach drill end to end, with zero raw personal data in our cloud.
 
-Deferred unless asked: masking/tokenisation, retention engine, vendor hub, IdP/cloud/SIEM connectors, OCR/video/audio, CDC, DLP, DPIA/SDF, sector packs, DPO assistant, mobile SDKs.
+Deferred unless asked: masking/tokenisation, retention engine, IdP/cloud/SIEM connectors, OCR/video/audio, CDC, DLP, DPIA/SDF, sector packs, DPO assistant, mobile SDKs.
 
 ## Key dates
 13 May 2027: most DPDP duties apply. Phase 2 Jan–Feb 2027, Phase 3 Mar–Apr 2027. Breach report to the Board: 72 hours.
