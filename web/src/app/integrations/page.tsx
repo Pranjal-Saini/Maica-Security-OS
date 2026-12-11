@@ -86,6 +86,8 @@ function Agents() {
             <pre className="overflow-x-auto rounded bg-white p-2 text-xs">{`control_plane = "${API_URL}"
 name = "agent-1"
 state_dir = "/state"
+# Optional: where the agent writes copies for access requests (add -v "$PWD/exports:/exports" to docker run)
+# export_dir = "/exports"
 
 [[sources]]
 name = "CRM database"

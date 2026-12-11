@@ -2,7 +2,7 @@
 
   python -m sos_agent register --config agent.toml --token <one-time token>
   python -m sos_agent scan --config agent.toml [--dry-run] [--every SECONDS]
-  python -m sos_agent jobs --config agent.toml      # answer pending rights-request searches (and approved erasures) once
+  python -m sos_agent jobs --config agent.toml      # answer pending rights-request jobs (searches, erasures, access copies) once
 
 With --every the agent also checks for rights-request searches every minute between scans.
 
@@ -122,7 +122,7 @@ def run_jobs(cfg, http=httpx) -> int:
     for job in jobs:
         result = run_job(cfg, job)
         signed_post(cfg, state, f"/agent/v1/jobs/{job['id']}/result", result, http)
-        what = "erased in" if job.get("action") == "erase" else "checked"
+        what = {"erase": "erased in", "export": "copied from"}.get(job.get("action"), "checked")
         print(f"job {job['id']}: {len(result['matches'])} locations {what}")  # never the email
     return len(jobs)
 

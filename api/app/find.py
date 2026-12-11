@@ -7,6 +7,8 @@ Results close tasks on their own: a system where the person was not found is clo
 where they were found, the task says where. For an erasure request a DPO then approves, and each agent
 whose source has erasure switched on gets an 'erase' job listing exactly the matched locations and how
 many records each should have. The agent re-counts, deletes, and reports what it deleted (D72).
+For an access request a DPO asks for a copy instead: the agent writes the records to a file in the
+client's own export folder and reports the counts plus the file's SHA-256 and size (D73).
 
 Agent side: sos_agent jobs (agent/sos_agent/find.py).
 """
@@ -43,7 +45,8 @@ def enqueue_jobs(c, tenant_id: str, case_id, email: str) -> int:
 
 
 def case_find(c, case_id) -> dict:
-    jobs = c.execute("select j.id, j.action, a.name as agent, j.status, j.error, j.created_at, j.done_at from find_jobs j"
+    jobs = c.execute("select j.id, j.action, a.name as agent, j.status, j.error, j.created_at, j.done_at,"
+                     " j.file_sha256, j.file_bytes from find_jobs j"
                      " join agents a on a.id = j.agent_id where j.case_id = %s order by j.created_at", (case_id,)).fetchall()
     matches = c.execute("select m.system_id, s.name as system, s.erase_enabled, j.action, m.location, m.matches, m.found_at"
                         " from case_matches m join systems s on s.id = m.system_id join find_jobs j on j.id = m.job_id"
@@ -72,39 +75,55 @@ def mark_ready(c, tenant_id: str, case_id) -> None:
 
 
 MAX_ERASE = 100   # per location; the agent refuses more, in case the match is wider than one person
+MAX_EXPORT = 1000  # per location for access copies; the agent leaves wider matches to a person
+FOLLOW_UP = {"erase": ("erasure", MAX_ERASE, "an erasure"), "export": ("access", MAX_EXPORT, "a copy")}
 
 
 @router.post("/cases/{case_id}/erase")
 def approve_erasure(case_id: UUID, user: User = Depends(require(OWNER, DPO))):
     """The DPO's approval. Issues erase jobs only for locations where the latest search found the person,
     on systems whose agent has erasure switched on and whose task is still open."""
+    return _follow_up(case_id, user, "erase")
+
+
+@router.post("/cases/{case_id}/export")
+def prepare_copy(case_id: UUID, user: User = Depends(require(OWNER, DPO))):
+    """Access request: ask each agent for a copy of the records the latest search found, written to the
+    client's own export folder. Only counts and the file's fingerprint come back."""
+    return _follow_up(case_id, user, "export")
+
+
+def _follow_up(case_id: UUID, user: User, action: str) -> dict:
+    kind, limit, what = FOLLOW_UP[action]
     with tenant_tx(user) as c:
         case = c.execute("select id, kind, requester_enc from cases where id = %s and status = 'open' for update",
                          (case_id,)).fetchone()
         if not case:
             raise HTTPException(404, "no such open case")
-        if case["kind"] != "erasure":
-            raise HTTPException(409, "only erasure requests can be erased")
-        if c.execute("select 1 from find_jobs where case_id = %s and action = 'erase' and status in ('pending', 'claimed')",
-                     (case_id,)).fetchone():
-            raise HTTPException(409, "an erasure is already waiting for the agent")
+        if case["kind"] != kind:
+            raise HTTPException(409, f"only {kind} requests can do this")
+        if c.execute("select 1 from find_jobs where case_id = %s and action = %s and status in ('pending', 'claimed')",
+                     (case_id, action)).fetchone():
+            raise HTTPException(409, f"{what} is already waiting for the agent")
         rows = c.execute(
             "select j.agent_id, jsonb_agg(jsonb_build_object('source', s.source, 'location', m.location,"
             " 'expected', m.matches) order by s.source, m.location) as locations"
             " from case_matches m join find_jobs j on j.id = m.job_id join systems s on s.id = m.system_id"
             " join agents a on a.id = j.agent_id"
             " join case_tasks t on t.case_id = m.case_id and t.system_id = s.id and t.status = 'open'"
-            " where m.case_id = %s and m.matches between 1 and %s and s.erase_enabled and a.revoked_at is null"
+            " where m.case_id = %s and m.matches between 1 and %s and (s.erase_enabled or %s = 'export')"
+            " and a.revoked_at is null"
             " and j.id = (select id from find_jobs l where l.case_id = m.case_id and l.agent_id = j.agent_id"
             "             and l.action = 'find' and l.status = 'done' order by l.done_at desc limit 1)"
-            " group by j.agent_id", (case_id, MAX_ERASE)).fetchall()
+            " group by j.agent_id", (case_id, limit, action)).fetchall()
         if not rows:
-            raise HTTPException(409, "nothing the agent can erase: no matches on systems with erasure switched on")
+            raise HTTPException(409, "nothing the agent can erase: no matches on systems with erasure switched on"
+                                if action == "erase" else "nothing to copy: the search found no records on open tasks")
         email = crypto.decrypt(user.tenant_id, case["requester_enc"])
         for r in rows:
             c.execute("insert into find_jobs (case_id, agent_id, action, identifier_enc, locations)"
-                      " values (%s, %s, 'erase', %s, %s)",
-                      (case_id, r["agent_id"], crypto.encrypt(user.tenant_id, email.strip().lower()),
+                      " values (%s, %s, %s, %s, %s)",
+                      (case_id, r["agent_id"], action, crypto.encrypt(user.tenant_id, email.strip().lower()),
                        json.dumps(r["locations"])))
     return {"jobs": len(rows), "locations": sum(len(r["locations"]) for r in rows)}
 
@@ -157,9 +176,15 @@ class MatchIn(Strict):
         return v
 
 
+class FileIn(Strict):   # the access copy stays on the client's server; only its fingerprint comes here
+    sha256: Annotated[str, Field(pattern=r"^[0-9a-f]{64}$")]
+    bytes: Annotated[int, Field(ge=1, le=10_000_000_000)]
+
+
 class ResultIn(Strict):
     matches: Annotated[list[MatchIn], Field(max_length=5000)]
     error: Annotated[str, Field(max_length=200)] | None = None
+    file: FileIn | None = None
 
 
 @router.post("/agent/v1/jobs/{job_id}/result")
@@ -180,6 +205,8 @@ def _result(agent: User, job_id: UUID, res: ResultIn) -> dict:
                         " and status = 'claimed' for update", (job_id, agent_id)).fetchone()
         if not job:
             raise HTTPException(409, "no claimed job with that id for this agent")
+        if res.file and job["action"] != "export":
+            raise HTTPException(422, "only an access copy has a file")
         asked = {(loc["source"], loc["location"]) for loc in job["locations"]}
         systems = {r["source"]: r["id"] for r in c.execute(
             "select id, source from systems where agent_id = %s", (agent_id,)).fetchall()}
@@ -188,8 +215,10 @@ def _result(agent: User, job_id: UUID, res: ResultIn) -> dict:
                 raise HTTPException(422, "match for a location that was not in the job")
             c.execute("insert into case_matches (case_id, job_id, system_id, location, matches) values (%s, %s, %s, %s, %s)",
                       (job["case_id"], job_id, systems[m.source], m.location, m.count))
-        c.execute("update find_jobs set status = 'done', done_at = now(), identifier_enc = null, error = %s"
-                  " where id = %s", (res.error, job_id))
+        c.execute("update find_jobs set status = 'done', done_at = now(), identifier_enc = null, error = %s,"
+                  " file_sha256 = %s, file_bytes = %s where id = %s",
+                  (res.error, res.file and res.file.sha256, res.file and res.file.bytes, job_id))
+        job["file"] = res.file
         _settle_tasks(c, agent_id, job, {(m.source, m.location): m.count for m in res.matches}, systems)
         mark_ready(c, agent.tenant_id, job["case_id"])
     return {"matches": len(res.matches)}
@@ -213,6 +242,13 @@ def _settle_tasks(c, agent_id: str, job: dict, got: dict, systems: dict) -> None
                 status, note = "open", f"Found {total} records automatically in: {where}."
             else:
                 status, note = "open", "The automatic search could not finish here: please check by hand."
+        elif job["action"] == "export":
+            if finished and job["file"] and all(n == x["expected"] for x, n in answered):
+                status, note = "done", (f"Copied {total} records automatically from: {where}, into access-{job['id']}.json"
+                                        f" in the agent's export folder (SHA-256 {job['file'].sha256[:12]}…).")
+            else:
+                status, note = "open", ("The copy could not be prepared here (the records changed since the search,"
+                                        " or the agent hit an error): please collect them by hand.")
         else:
             if finished and all(n == x["expected"] for x, n in answered):
                 status, note = "done", f"Erased {total} records automatically in: {where}."

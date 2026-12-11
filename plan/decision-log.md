@@ -9,6 +9,11 @@ aliases: [ADR, Decisions]
 
 Build decisions with their reasons, newest first. **Provisional** marked calls that needed sign-off; Pranjal approved all six (D1, D13, D14, D32, D45, D50) on 7 Dec 2026. Everything else is an engineering call that can be revisited. Questions not yet decided stay in [Open questions](open-questions.md).
 
+## 11 Dec 2026
+| # | Decision | Why | Status |
+| --- | --- | --- | --- |
+| D73 | Access copies: on an access request a DPO or Owner clicks *Prepare copy*. Each agent whose search found the person gets an `export` job for exactly the matched places. It reads the whole matching rows (or lines, for files and S3), writes them to `access-<job id>.json` in the client's own `export_dir`, and returns only the counts, the file's SHA-256 and its size. The task closes itself when every count equals the search's and a file was written; no switch beyond `export_dir` is needed, since the agent only reads. More than 1,000 records in one place is left for a person | Staff collected copies by hand. The copy stays on the client's server, so no personal data reaches us; the hash lets staff confirm the file they send is the one the agent wrote. The fixed file name carries no personal data. Recorded as agreed in the to-do list; the button (rather than an automatic copy) keeps a person in charge of when a file of personal data is written | Done |
+
 ## 7 Dec 2026 (after V1)
 | # | Decision | Why | Status |
 | --- | --- | --- | --- |

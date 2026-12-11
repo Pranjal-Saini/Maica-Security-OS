@@ -98,3 +98,37 @@ def test_erase_is_off_unless_switched_on(crm_db):
         assert result == {"matches": [], "error": "CRM: PermissionError"}
     assert not erase_enabled({"type": "files", "path": ".", "actions": ["erase"], "write_dsn": "x"})
     assert len(rows()) == 3
+
+
+def test_export_writes_the_copy_locally_and_returns_only_counts_and_a_hash(tmp_path, crm_db):
+    import hashlib
+    import json
+
+    share, out = tmp_path / "share", tmp_path / "exports"
+    share.mkdir()
+    out.mkdir()
+    (share / "log.txt").write_text(f"call {EMAIL} back\nunrelated\n")
+    cfg = {"export_dir": str(out), "sources": [crm(crm_db), {"name": "Share", "type": "files", "path": str(share)}]}
+    job = {"id": "x1", "action": "export", "email": EMAIL, "locations": [
+        {"source": "CRM", "location": "public.customers.email", "expected": 2},
+        {"source": "Share", "location": "log.txt", "expected": 1}]}
+    result = run_job(cfg, job)
+    assert result["matches"] == [{"source": "CRM", "location": "public.customers.email", "count": 2},
+                                 {"source": "Share", "location": "log.txt", "count": 1}]
+    assert result["error"] is None and "asha" not in str(result).lower()
+    data = (out / "access-x1.json").read_bytes()
+    assert result["file"] == {"sha256": hashlib.sha256(data).hexdigest(), "bytes": len(data)}
+    copy = json.loads(data)
+    assert sorted(r["note"] for r in copy["records"][0]["records"]) == ["a", "b"]   # whole rows, only theirs
+    assert copy["records"][1]["records"] == [f"call {EMAIL} back"]
+
+
+def test_export_needs_an_export_dir_and_skips_wide_matches(tmp_path, crm_db, monkeypatch):
+    job = {"id": "x2", "action": "export", "email": EMAIL,
+           "locations": [{"source": "CRM", "location": "public.customers.email", "expected": 2}]}
+    assert run_job({"sources": [crm(crm_db)]}, job) == {"matches": [], "error": "export_dir is not set in agent.toml"}
+    missing = run_job({"export_dir": str(tmp_path / "nope"), "sources": [crm(crm_db)]}, job)
+    assert missing["matches"] == [] and missing["error"] == "export_dir: FileNotFoundError"
+    monkeypatch.setattr(find, "MAX_EXPORT", 1)
+    wide = run_job({"export_dir": str(tmp_path), "sources": [crm(crm_db)]}, job)
+    assert wide["matches"] == [] and wide["file"]["bytes"] > 0      # 2 rows > limit: left for a person

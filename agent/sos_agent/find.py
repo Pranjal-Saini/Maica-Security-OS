@@ -9,24 +9,34 @@ The control plane sends an 'erase' job only after a DPO approves it, listing eac
 records the search found there. For each location, in its own transaction, the agent counts again and
 deletes only if the count is unchanged and at most MAX_ERASE; otherwise it changes nothing.
 
+Access copies: for an 'export' job (a DPO asked for a copy of an access request) the agent reads the
+person's records at the matched locations and writes them to one file in the client's own folder:
+    export_dir = "/srv/sos-exports"    # on the client's server; staff send the file to the person
+Only the counts, the file's SHA-256 and its size go back. The records never leave the network.
+
 Locations from the control plane are treated as untrusted: a SQL location must name a table and
 column that really exist (checked against the database's own catalogue, then quoted by SQLAlchemy),
 and a file location must resolve inside the configured folder.
 """
+import hashlib
+import json
+import os
+from datetime import datetime, timezone
 from pathlib import Path
 
 from .connectors import READ_ONLY, SYSTEM_SCHEMAS
 
 MAX_FILE_BYTES = 50_000_000
 MAX_ERASE = 100   # per location: more than this means the match is wider than one person
+MAX_EXPORT = 1000  # per location, for access copies: more is left for a person to check
 
 
 def erase_enabled(src: dict) -> bool:
     return src.get("type") in ("postgres", "mysql") and "erase" in src.get("actions", []) and bool(src.get("write_dsn"))
 
 
-def _count_lines(lines, needle: str) -> int:
-    return sum(1 for ln in lines if needle in ln.decode("utf-8", errors="ignore").lower())
+def _matching_lines(lines, needle: str) -> list[str]:
+    return [t for ln in lines if needle in (t := ln.decode("utf-8", errors="ignore").rstrip("\r\n")).lower()]
 
 
 def _real(insp, schemas, loc: str):
@@ -92,7 +102,31 @@ def erase_sql(src: dict, email: str, locations: list[dict]) -> dict[str, int]:
     return out
 
 
-def find_files(src: dict, email: str, locations: list[str]) -> dict[str, int]:
+def export_sql(src: dict, email: str, locations: list[str]) -> dict[str, list[dict]]:
+    """The person's whole rows at each location (read-only login), for an access copy."""
+    from sqlalchemy import MetaData, String, Table, cast, create_engine, func, inspect, select, text
+
+    out = {}
+    eng = create_engine(src["dsn"])
+    try:
+        insp = inspect(eng)
+        schemas = set(insp.get_schema_names()) - SYSTEM_SCHEMAS
+        with eng.connect() as conn:
+            if stmt := READ_ONLY.get(eng.dialect.name):
+                conn.execute(text(stmt))
+            for loc in locations:
+                if not (real := _real(insp, schemas, loc)):
+                    continue
+                schema, tname, cname = real
+                t = Table(tname, MetaData(), schema=schema, autoload_with=conn)
+                q = select(t).where(func.lower(cast(t.c[cname], String)) == email).limit(MAX_EXPORT + 1)
+                out[loc] = [dict(r._mapping) for r in conn.execute(q)]
+    finally:
+        eng.dispose()
+    return out
+
+
+def lines_files(src: dict, email: str, locations: list[str]) -> dict[str, list[str]]:
     root = Path(src["path"]).resolve()
     out = {}
     for loc in locations:
@@ -100,11 +134,11 @@ def find_files(src: dict, email: str, locations: list[str]) -> dict[str, int]:
         if not p.is_relative_to(root) or not p.is_file() or p.stat().st_size > MAX_FILE_BYTES:
             continue
         with p.open("rb") as f:
-            out[loc] = _count_lines(f, email)
+            out[loc] = _matching_lines(f, email)
     return out
 
 
-def find_s3(src: dict, email: str, locations: list[str]) -> dict[str, int]:
+def lines_s3(src: dict, email: str, locations: list[str]) -> dict[str, list[str]]:
     import boto3
 
     s3 = boto3.client("s3", region_name=src.get("region"))
@@ -114,29 +148,66 @@ def find_s3(src: dict, email: str, locations: list[str]) -> dict[str, int]:
             continue
         obj = s3.get_object(Bucket=src["bucket"], Key=key)
         if obj["ContentLength"] <= MAX_FILE_BYTES:
-            out[key] = _count_lines(obj["Body"].iter_lines(), email)
+            out[key] = _matching_lines(obj["Body"].iter_lines(), email)
     return out
 
 
+def find_files(src: dict, email: str, locations: list[str]) -> dict[str, int]:
+    return {k: len(v) for k, v in lines_files(src, email, locations).items()}
+
+
+def find_s3(src: dict, email: str, locations: list[str]) -> dict[str, int]:
+    return {k: len(v) for k, v in lines_s3(src, email, locations).items()}
+
+
 FINDERS = {"postgres": find_sql, "mysql": find_sql, "files": find_files, "s3": find_s3}
+EXPORTERS = {"postgres": export_sql, "mysql": export_sql, "files": lines_files, "s3": lines_s3}
+
+
+def write_copy(cfg: dict, job_id: str, records: list[dict]) -> dict:
+    """Write the access copy into the client's export folder; return only its fingerprint and size."""
+    folder = Path(cfg["export_dir"])
+    if not folder.is_dir():
+        raise FileNotFoundError("export_dir does not exist")
+    data = json.dumps({"request": job_id, "created_at": datetime.now(timezone.utc).isoformat(),
+                       "records": records}, default=str, ensure_ascii=False, indent=2).encode()
+    fd = os.open(folder / f"access-{job_id}.json", os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(fd, "wb") as f:
+        f.write(data)
+    return {"sha256": hashlib.sha256(data).hexdigest(), "bytes": len(data)}
 
 
 def run_job(cfg: dict, job: dict) -> dict:
     """One job -> the result payload. Errors name the source and the error type only."""
     email = job["email"].strip().lower()
-    erase = job.get("action") == "erase"
-    matches, errors = [], []
+    action = job.get("action", "find")
+    if action == "export" and not cfg.get("export_dir"):
+        return {"matches": [], "error": "export_dir is not set in agent.toml"}
+    matches, errors, copy = [], [], []
     for src in cfg.get("sources", []):
         locs = [x for x in job["locations"] if x["source"] == src["name"]]
         if not locs:
             continue
         try:
-            if erase:
+            if action == "erase":
                 counts = erase_sql(src, email, locs)
+            elif action == "export":
+                found = EXPORTERS[src["type"]](src, email, [x["location"] for x in locs])
+                found = {loc: recs for loc, recs in found.items() if len(recs) <= MAX_EXPORT}  # too wide: a person checks
+                copy += [{"source": src["name"], "location": loc, "records": recs} for loc, recs in found.items()]
+                counts = {loc: len(recs) for loc, recs in found.items()}
             else:
                 counts = FINDERS[src["type"]](src, email, [x["location"] for x in locs])
         except Exception as e:  # noqa: BLE001  one broken source must not stop the others
             errors.append(f"{src['name']}: {type(e).__name__}")
             continue
         matches += [{"source": src["name"], "location": loc, "count": n} for loc, n in counts.items()]
-    return {"matches": matches, "error": "; ".join(errors)[:200] or None}
+    result = {"matches": matches, "error": None}
+    if action == "export":
+        try:
+            result["file"] = write_copy(cfg, job["id"], copy)
+        except OSError as e:
+            errors.append(f"export_dir: {type(e).__name__}")
+            result["matches"] = []      # nothing was handed over
+    result["error"] = "; ".join(errors)[:200] or None
+    return result

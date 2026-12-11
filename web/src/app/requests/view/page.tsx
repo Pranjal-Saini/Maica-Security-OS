@@ -11,8 +11,11 @@ type Task = { id: string; system: string; owner_email: string | null; status: st
 type Case = { id: string; kind: string; status: string; requester: string; details?: string; response?: string | null;
   created_at: string; verified_at: string | null; due_at: string | null; closed_at: string | null; ready_at: string | null;
   overdue: boolean; tasks: Task[]; draft?: string;
-  find?: { jobs: { id: string; action: "find" | "erase"; agent: string; status: string; error: string | null; done_at: string | null }[];
-           matches: { system: string; erase_enabled: boolean; action: "find" | "erase"; location: string; matches: number }[] } };
+  find?: { jobs: { id: string; action: Action; agent: string; status: string; error: string | null; done_at: string | null;
+                   file_sha256: string | null; file_bytes: number | null }[];
+           matches: { system: string; erase_enabled: boolean; action: Action; location: string; matches: number }[] } };
+type Action = "find" | "erase" | "export";
+const JOB = { find: ["search", "searching"], erase: ["erasure", "erasing"], export: ["copy", "copying"] } as const;
 
 export default function RequestView() {
   const s = useSession();
@@ -24,7 +27,11 @@ export default function RequestView() {
   const reply = response ?? (c.ready_at ? c.draft ?? "" : "");
   const found = c.find?.matches.filter((m) => m.action === "find" && m.matches > 0) ?? [];
   const erased = c.find?.matches.filter((m) => m.action === "erase") ?? [];
-  const erasing = c.find?.jobs.some((j) => j.action === "erase" && (j.status === "pending" || j.status === "claimed"));
+  const copied = c.find?.matches.filter((m) => m.action === "export") ?? [];
+  const waiting = (a: Action) => c.find?.jobs.some((j) => j.action === a && (j.status === "pending" || j.status === "claimed"));
+  const erasing = waiting("erase");
+  const copyable = c.kind === "access" && c.status === "open" && !waiting("export")
+    && c.tasks.some((t) => t.status === "open" && found.some((m) => m.system === t.system));
   const erasable = c.kind === "erasure" && c.status === "open" && !erasing && found.some((m) => m.erase_enabled)
     && c.tasks.some((t) => t.status === "open" && found.some((m) => m.erase_enabled && m.system === t.system));
   const staff = canAny(s, "owner", "dpo", "analyst", "system_owner");
@@ -55,15 +62,19 @@ export default function RequestView() {
             {c.find.jobs.length === 0 && <p>No agent has seen email addresses yet, so there is nothing to search automatically. Check the systems below by hand.</p>}
             {c.find.jobs.map((j) => (
               <div key={j.id} className="flex flex-wrap gap-2"><span className="font-medium">{j.agent}</span>
-                <span className="text-muted-foreground">{j.action === "erase" ? "erasure" : "search"}</span>
-                <Status value={j.status === "pending" || j.status === "claimed" ? (j.action === "erase" ? "erasing" : "searching") : j.status} />
+                <span className="text-muted-foreground">{JOB[j.action][0]}</span>
+                <Status value={j.status === "pending" || j.status === "claimed" ? JOB[j.action][1] : j.status} />
                 {j.done_at && <span className="text-muted-foreground">{fmt(j.done_at)}</span>}
-                {j.error && <span className="text-red-800">{j.error}</span>}</div>))}
+                {j.error && <span className="text-red-800">{j.error}</span>}
+                {j.file_sha256 && <span data-testid="copy-file">file <code className="text-xs">access-{j.id}.json</code> ({Math.ceil((j.file_bytes ?? 0) / 1024)} KB,
+                  SHA-256 <code className="text-xs" title={j.file_sha256}>{j.file_sha256.slice(0, 12)}…</code>)</span>}</div>))}
             {found.map((m, i) => (
               <div key={i} data-testid="match"><strong>{m.matches}</strong> record{m.matches === 1 ? "" : "s"} in {m.system} at <code className="text-xs">{m.location}</code>
                 {c.kind === "erasure" && <span className="text-muted-foreground"> · {m.erase_enabled ? "the agent can erase these" : "erase by hand (agent erasure is off for this system)"}</span>}</div>))}
             {erased.map((m, i) => (
               <div key={`e${i}`} data-testid="erased" className="text-green-800">Erased <strong>{m.matches}</strong> record{m.matches === 1 ? "" : "s"} in {m.system} at <code className="text-xs">{m.location}</code></div>))}
+            {copied.map((m, i) => (
+              <div key={`c${i}`} data-testid="copied" className="text-green-800">Copied <strong>{m.matches}</strong> record{m.matches === 1 ? "" : "s"} from {m.system} at <code className="text-xs">{m.location}</code></div>))}
             {c.find.jobs.some((j) => j.status === "done") && found.length === 0 &&
               <p>No records found in the searched locations.</p>}
             {closer && erasable && (
@@ -71,6 +82,11 @@ export default function RequestView() {
                 <p>Erasure can&apos;t be undone. Check first that no law requires you to keep these records (for example KYC or tax records). The agent counts again before deleting and stops if anything has changed.</p>
                 <Button variant="destructive" onClick={() => confirm("Approve erasure? The agent will delete these records in your systems.")
                   && act(s.api(`/cases/${c.id}/erase`, { method: "POST" }))}>Approve erasure</Button>
+              </div>)}
+            {closer && copyable && (
+              <div className="space-y-1 border-t pt-2">
+                <p>The agent writes a copy of these records to the export folder on your own server (<code className="text-xs">export_dir</code> in its settings). The records never leave your network: only the file&apos;s name, size and fingerprint come back here. Check the file, then send it to the person securely.</p>
+                <Button onClick={() => act(s.api(`/cases/${c.id}/export`, { method: "POST" }))}>Prepare copy</Button>
               </div>)}
           </CardContent>
         </Card>)}

@@ -71,10 +71,17 @@ How it runs:
 
 At each scan the agent tells us whether erasure is switched on (`erase_enabled`, yes or no). The write login never leaves the client's network. Files and S3 can't be erased by the agent yet.
 
+## Copies for access requests
+For an access request, a DPO or Owner clicks *Prepare copy* ([D73](../plan/decision-log.md)). The agent gets an `export` job for the places where the search found the person. It reads the whole matching rows (database) or lines (files, S3) with the read-only login and writes them to one file in a folder on the client's own server:
+```toml
+export_dir = "/srv/sos-exports"   # top level of agent.toml; staff send the file from here to the person
+```
+The file is `access-<job id>.json`, readable only by the agent's user. Only the counts per place, the file's SHA-256 and its size come back. Without `export_dir` the job fails with that reason and the task stays open; more than 1,000 records in one place is left for a person.
+
 ## Running it
 See [Dev setup](../build/dev-setup.md#scanner-agent). In production it ships as a Docker image (`agent/Dockerfile`): non-root (uid 10001), read-only filesystem, a state volume for the key, credentials passed as `${ENV}` references in the config, and a scan every 24 hours by default. The Integrations screen prints the `docker run` command and a starter `agent.toml` next to each new registration token; the image was checked running read-only as uid 10001 against a mounted folder.
 
 ## Not yet
-PDFs and Office files (Apache Tika), images, audio and video (Phase 2), MongoDB and SharePoint connectors, pulling scan jobs from the control plane (find and erase jobs exist; matching by phone or other ids does not), erasure in files and S3, anonymising instead of deleting, random sampling, Cosign-signed images, and key storage in an OS keyring or Vault.
+PDFs and Office files (Apache Tika), images, audio and video (Phase 2), MongoDB and SharePoint connectors, pulling scan jobs from the control plane (find, erase and export jobs exist; matching by phone or other ids does not), erasure in files and S3, anonymising instead of deleting, random sampling, Cosign-signed images, and key storage in an OS keyring or Vault.
 
 Related: [Compliance graph schema](compliance-graph-schema.md), [PII detection at scale](../research/pii-detection-at-scale.md), [Open-source repos to study](../research/open-source-repos.md), [Build log: Week 2 data map](../build/2026-12-06-week2-data-map.md)
